@@ -41,8 +41,17 @@ export type CoverageGapRow = {
 };
 
 const AS_OF_DEFAULT = "2026-11-05";
-/** Window is 18 months so the live queue keeps every notice since May 2025. */
-const ENFORCEMENT_WINDOW_MS = 548 * 86_400_000;
+/** Window is 18 calendar months: as at 5 Nov 2026 the queue keeps every notice since 5 May 2025. */
+export const ENFORCEMENT_WINDOW_MONTHS = 18;
+
+/** First day of the enforcement window (ISO), e.g. "2025-05-05" for an as-at of "2026-11-05". */
+export function enforcementWindowStart(asOf: string = AS_OF_DEFAULT): string {
+  const [y, m, d] = asOf.slice(0, 10).split("-").map(Number);
+  const total = y * 12 + (m - 1) - ENFORCEMENT_WINDOW_MONTHS;
+  const year = Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  return `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
 
 /** v6 demo applicability — extends horizon status with not_assessed. */
 const ENFORCEMENT_APPLICABILITY: Record<string, EnforcementApplicabilityStatus> = {
@@ -60,6 +69,15 @@ const RACm_FALLBACK_MECHANISMS: Record<string, FailureMechanism[]> = {
   "AML.01.13.01": ["periodic-review-absent", "assertion-unevidenced"],
   "AML-C002": ["alert-suppression", "kri-breach-no-plan"],
   "OBL-OFSI-FROZ-001": ["sanctions-screening-misconfigured"],
+};
+
+/**
+ * Control-level mechanism tags (a control we own can be reached directly, not
+ * only through a CRSA requirement). AML-C002, the AML disposition SLA control,
+ * guards against alert suppression and a KRI outside appetite with no plan.
+ */
+const CONTROL_MECHANISM_TAGS: Record<string, FailureMechanism[]> = {
+  "AML-C002": RACm_FALLBACK_MECHANISMS["AML-C002"],
 };
 
 export function crsaRefToDomainId(racmRef: string): RiskDomainV4["id"] {
@@ -93,6 +111,14 @@ export function traversePrecedentReach(
       for (const cid of gsr.controlIds || []) controlIds.add(cid);
     }
   }
+  // A notice can also reach a control we own directly through its mechanism tags
+  // (the control must sit in our CRSA graph). Requirements are not widened by this.
+  for (const [controlId, tags] of Object.entries(CONTROL_MECHANISM_TAGS)) {
+    if (!tags.some((t) => wanted.has(t))) continue;
+    const owning = groupSetRequirements.filter((g) => (g.controlIds || []).includes(controlId));
+    if (owning.length === 0) continue;
+    controlIds.add(controlId);
+  }
 
   const domainId = (precedent.domainScope[0] ?? "fincrime") as RiskDomainV4["id"];
   return { crsaRefs, gsrIds, controlIds: [...controlIds], domainId };
@@ -111,13 +137,17 @@ export function buildEnforcementNotices(input: {
 }): EnforcementNoticeItem[] {
   const jurisdiction = input.jurisdiction ?? "UK";
   const asOf = input.asOf ?? AS_OF_DEFAULT;
-  const cutoff = Date.parse(`${asOf}T00:00:00.000Z`) - ENFORCEMENT_WINDOW_MS;
+  const cutoff = Date.parse(`${enforcementWindowStart(asOf)}T00:00:00.000Z`);
 
+  // One rule everywhere: FCA enforcement notices published in the last 18 months
+  // that reach a control or requirement we own (US: any regulator in the corpus).
   const items: EnforcementNoticeItem[] = [];
   for (const precedent of PRECEDENTS) {
     if (precedent.jurisdiction !== jurisdiction) continue;
+    if (jurisdiction === "UK" && precedent.regulator !== "FCA") continue;
     if (precedent.admissionPosture === "open-investigation") continue;
-    if (Date.parse(`${precedent.noticeDate}T00:00:00.000Z`) < cutoff) continue;
+    const noticeMs = Date.parse(`${precedent.noticeDate}T00:00:00.000Z`);
+    if (Number.isNaN(noticeMs) || noticeMs < cutoff) continue;
 
     const reach = traversePrecedentReach(precedent, input.groupSetRequirements);
     if (reach.controlIds.length === 0) continue;

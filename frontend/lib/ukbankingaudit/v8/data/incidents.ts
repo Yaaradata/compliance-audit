@@ -10,6 +10,7 @@ export const INCIDENTS: Incident[] = [
     level: 1,
     categoryId: "cyber",
     impact: "Online banking login degraded for 3h 40m. No customer data loss found to date.",
+    actionTaken: "Compensating firewall rules applied; forensic review under way.",
     owner: "Head of Information Security",
     status: "open",
   },
@@ -21,6 +22,7 @@ export const INCIDENTS: Incident[] = [
     level: 2,
     categoryId: "fincrime",
     impact: "412 L2 alerts past SLA. SAR filing deadlines still met.",
+    actionTaken: "Overtime and 6 contract investigators added; oldest alerts cleared first.",
     owner: "Head of Financial Crime Compliance",
     status: "open",
   },
@@ -32,6 +34,7 @@ export const INCIDENTS: Incident[] = [
     level: 2,
     categoryId: "cyber",
     impact: "Two administrator accounts used out of window. Contained within 6 hours.",
+    actionTaken: "Accounts suspended and credentials rotated; change-window alerting added.",
     owner: "Head of Information Security",
     status: "open",
   },
@@ -43,6 +46,7 @@ export const INCIDENTS: Incident[] = [
     level: 2,
     categoryId: "opsres",
     impact: "Retail payments delayed for 52 minutes. Stayed within impact tolerance.",
+    actionTaken: "Release rolled back; post-incident review completed.",
     owner: "Head of Operational Resilience",
     status: "closed",
   },
@@ -54,6 +58,7 @@ export const INCIDENTS: Incident[] = [
     level: 3,
     categoryId: "credit",
     impact: "1,140 duplicate letters. Corrected and customers notified.",
+    actionTaken: "Letter batch job fixed; affected customers written to.",
     owner: "Head of Credit Risk",
     status: "closed",
   },
@@ -65,6 +70,7 @@ export const INCIDENTS: Incident[] = [
     level: 3,
     categoryId: "market",
     impact: "End-of-day revaluation ran 90 minutes late.",
+    actionTaken: "Back-up price feed switched on; vendor service credit claimed.",
     owner: "Head of Market Risk",
     status: "closed",
   },
@@ -76,6 +82,7 @@ export const INCIDENTS: Incident[] = [
     level: 3,
     categoryId: "liquidity",
     impact: "Report issued 40 minutes late. No position impact.",
+    actionTaken: "Report schedule moved earlier; checks added to the run.",
     owner: "Group Treasurer",
     status: "closed",
   },
@@ -87,6 +94,7 @@ export const INCIDENTS: Incident[] = [
     level: 3,
     categoryId: "conduct",
     impact: "Rate wrong for 5 hours. 86 customers contacted and put right.",
+    actionTaken: "Rate corrected and customers put right; web change approval tightened.",
     owner: "Head of Conduct Risk",
     status: "closed",
   },
@@ -98,6 +106,7 @@ export const INCIDENTS: Incident[] = [
     level: 3,
     categoryId: "regulatory",
     impact: "Query resolved with no resubmission required.",
+    actionTaken: "Data query closed; sign-off step added before submission.",
     owner: "Head of Regulatory Affairs",
     status: "closed",
   },
@@ -109,12 +118,16 @@ export const INCIDENTS: Incident[] = [
     level: 3,
     categoryId: "climate",
     impact: "Batch reprocessed the next day. No change to reported exposure.",
+    actionTaken: "Batch reprocessed; failed-batch alert added.",
     owner: "Head of Climate Risk",
     status: "closed",
   },
 ];
 
-/** Only CY-C001 and AML-C002 are "failed"; both already test not effective in November. */
+/**
+ * CY-C001 and AML-C002 "failed" and already test not effective in November.
+ * A "partial" link holds the control partially effective while its incident is open.
+ */
 export const INCIDENT_CONTROL_LINKS: IncidentControlLink[] = [
   { incidentId: "INC-2026-041", controlId: "CY-C001", controlWorked: "failed" },
   { incidentId: "INC-2026-041", controlId: "CY-C006", controlWorked: "worked" },

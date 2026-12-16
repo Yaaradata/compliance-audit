@@ -2,7 +2,7 @@
  * Board View banner and tile figures. Everything comes from the rating engine and
  * the v8 records, so no colour, count or sentence is written into a component.
  */
-import { categoryLabel } from "./config";
+import { categoryLabel, categoryRuleText } from "./config";
 import {
   boardIncidents,
   computeCategoryRating,
@@ -41,6 +41,8 @@ export type FirmBannerView = {
   colour: RatingColour;
   trend: TrendView;
   ruleDescription: string;
+  /** The category rule in words, from the thresholds in force. */
+  categoryRule: string;
   drivingCategories: DrivingCategory[];
   history: RatingPoint[];
   /** Green categories with a critical control test lacking evidence this cycle. */
@@ -183,6 +185,18 @@ export function buildCategoryTiles(
   return data.config.riskTaxonomy.map((node) => buildCategoryTile(node.id, period, data));
 }
 
+/** Critical controls in a category tested this period with no evidence attached. */
+function testsWithoutEvidence(categoryId: string, period: Period, data: EngineData): string[] {
+  return data.controls
+    .filter((c) => c.categoryId === categoryId && c.tier === "critical")
+    .filter((control) =>
+      data.controlTests.some(
+        (test) => test.controlId === control.id && test.date.startsWith(period) && test.evidenceId === null,
+      ),
+    )
+    .map((control) => control.id);
+}
+
 function hasEvidenceGap(categoryId: string, period: Period, data: EngineData): boolean {
   return data.controls
     .filter((c) => c.categoryId === categoryId && c.tier === "critical")
@@ -206,6 +220,7 @@ export function buildFirmBanner(
     colour: posture.colour,
     trend: trendView("firm", period, data),
     ruleDescription: posture.ruleDescription,
+    categoryRule: categoryRuleText(data.config),
     drivingCategories: posture.drivingCategories,
     history: buildRatingHistory("firm", period, data),
     assuranceGapCategoryIds: gaps,
@@ -311,12 +326,15 @@ export function buildControlStrip(
     worstCategoryId: worst.id,
     worstLabel: worst.label,
     worstPct: worst.pct,
-    evidenceWarnings: DOMAIN_EVIDENCE.filter(
-      (e) =>
-        e.cadenceSource === "human-confirmed" &&
-        e.artefactId === null &&
-        computeCategoryRating(e.domainId, period, data).colour === "green",
-    ).map((e) => `${e.subCategory ?? categoryLabel(e.domainId, data.config)}: GREEN with 0 evidence artefacts this cycle`),
+    evidenceWarnings: data.config.riskTaxonomy
+      .filter((node) => computeCategoryRating(node.id, period, data).colour === "green")
+      .flatMap((node) => {
+        const missing = testsWithoutEvidence(node.id, period, data);
+        if (missing.length === 0) return [];
+        return [
+          `${categoryLabel(node.id, data.config)}: GREEN, but ${missing.length} critical control ${missing.length === 1 ? "test" : "tests"} this month ${missing.length === 1 ? "has" : "have"} no evidence (${missing.join(", ")})`,
+        ];
+      }),
   };
 }
 
@@ -447,8 +465,9 @@ const COMMITTEE_WORDS: Record<PathToGreenRecord["committeeDecision"], string> = 
 
 /** Committee position in words. An accepted plan past its date is an accepted delay. */
 export function committeeText(path: PathToGreenRecord, overdue: boolean): string {
+  const delay = overdue || !!path.originalTargetDate;
   const words =
-    path.committeeDecision === "accepted" && overdue ? "Delay accepted by" : COMMITTEE_WORDS[path.committeeDecision];
+    path.committeeDecision === "accepted" && delay ? "Delay accepted by" : COMMITTEE_WORDS[path.committeeDecision];
   const date = path.decisionDate ? `, ${formatDate(path.decisionDate)}` : "";
   return `${words} ${path.committee}${date}`;
 }
@@ -472,8 +491,13 @@ export type SpotlightRow = {
   response: string | null;
   owner: string | null;
   targetDate: string | null;
+  /** Back to amber, for a red item. */
+  amberDate: string | null;
+  /** The date a committee-accepted delay replaced. */
+  originalTargetDate: string | null;
   overdue: boolean;
   secondLine: string | null;
+  secondLineComment: string | null;
   committee: string | null;
   hasPath: boolean;
 };
@@ -509,8 +533,11 @@ export function buildRedSpotlight(
       response: path?.actions[0] ?? null,
       owner: path?.owner ?? item.owner,
       targetDate: path?.targetDate ?? null,
+      amberDate: path?.amberDate ?? null,
+      originalTargetDate: path?.originalTargetDate ?? null,
       overdue,
       secondLine: path ? SECOND_LINE_WORDS[path.secondLineVerdict] : null,
+      secondLineComment: path?.secondLineComment ?? null,
       committee: path ? committeeText(path, overdue) : null,
       hasPath: !!path,
     };
@@ -659,28 +686,74 @@ export type StandingRow = {
   committee: string | null;
 };
 
+/** Latest control test in a category with evidence attached, on or before the reporting date. */
+function latestEvidence(categoryId: string, data: EngineData): { id: string; date: string } | null {
+  const ids = new Set(data.controls.filter((c) => c.categoryId === categoryId).map((c) => c.id));
+  const latest = data.controlTests
+    .filter((t) => ids.has(t.controlId) && t.evidenceId && t.date <= data.config.asOf)
+    .sort((a, b) => b.date.localeCompare(a.date) || (a.evidenceId ?? "").localeCompare(b.evidenceId ?? ""))[0];
+  return latest?.evidenceId ? { id: latest.evidenceId, date: latest.date } : null;
+}
+
+function daysBetweenIso(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/**
+ * What has stood still: a Level-1 risk rated amber or red for two months or more in
+ * a row, from the same rating history the tiles plot, with its latest evidence and
+ * its path. Risk acceptances past their approved term follow.
+ */
 export function buildWhatHasNotChanged(
   period: Period = V8_ENGINE_DATA.config.currentPeriod,
   data: EngineData = V8_ENGINE_DATA,
 ): StandingRow[] {
-  return buildStillnessRows(`${data.config.asOf}T00:00:00.000Z`).map((row) => {
+  const rows: StandingRow[] = [];
+  for (const node of data.config.riskTaxonomy) {
+    const history = buildRatingHistory(node.id, period, data);
+    const now = history.at(-1);
+    if (!now || now.colour === "green") continue;
+    let start = history.length - 1;
+    while (start > 0 && history[start - 1].colour === now.colour) start -= 1;
+    const months = history.length - start;
+    if (months < 2) continue;
+    const since = history[start];
     const paths = data.pathsToGreen
-      .filter((path) => categoryOfPath(path, data) === row.domainId)
-      .sort((a, b) => a.targetDate.localeCompare(b.targetDate));
+      .filter((path) => categoryOfPath(path, data) === node.id)
+      .sort((a, b) => b.targetDate.localeCompare(a.targetDate));
     const path = paths[0] ?? null;
-    const colour = computeCategoryRating(row.domainId, period, data).colour;
-    const overdue = !!path && colour !== "green" && path.targetDate < data.config.asOf;
-    const label = categoryLabel(row.domainId, data.config);
-    return {
-      id: row.id,
-      text: row.text.replace(row.domainName, label),
-      categoryId: row.domainId,
+    const overdue = !!path && path.targetDate < data.config.asOf;
+    const evidence = latestEvidence(node.id, data);
+    const label = categoryLabel(node.id, data.config);
+    const evidenceText = evidence
+      ? `Latest evidence ${evidence.id}, ${formatDate(evidence.date)} (${daysBetweenIso(evidence.date, data.config.asOf)} days before the reporting date).`
+      : "No test evidence on record.";
+    rows.push({
+      id: `standing-${node.id}`,
+      text: `${label}: ${now.colour.toUpperCase()} ${start === 0 ? `for all ${months} months on record (since ${since.label} 2026)` : `for ${months} months, since ${since.label} ${since.period.slice(0, 4)}`}. ${evidenceText}`,
+      categoryId: node.id,
       categoryLabel: label,
-      colour,
-      durationDays: row.durationDays,
+      colour: now.colour,
+      durationDays: daysBetweenIso(`${since.period}-01`, data.config.asOf),
       targetDate: path?.targetDate ?? null,
       overdue,
       committee: path ? committeeText(path, overdue) : null,
-    };
-  });
+    });
+  }
+
+  for (const row of buildStillnessRows(`${data.config.asOf}T00:00:00.000Z`).filter((r) => r.kind === "tolerance-expiry")) {
+    const label = categoryLabel(row.domainId, data.config);
+    rows.push({
+      id: row.id,
+      text: `${label}: ${row.text}`,
+      categoryId: row.domainId,
+      categoryLabel: label,
+      colour: computeCategoryRating(row.domainId, period, data).colour,
+      durationDays: row.durationDays,
+      targetDate: null,
+      overdue: false,
+      committee: null,
+    });
+  }
+  return rows.sort((a, b) => b.durationDays - a.durationDays || a.id.localeCompare(b.id));
 }

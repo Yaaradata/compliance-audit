@@ -1,6 +1,6 @@
 /** Risk Appetite tab figures: one row per metric, all derived from v8 records. */
 import { categoryLabel } from "./config";
-import { computeRamStatus, previousPeriod, V8_ENGINE_DATA, type EngineData } from "./engine";
+import { computeRamStatus, previousPeriod, ramPosition, V8_ENGINE_DATA, type EngineData } from "./engine";
 import type { PathToGreenRecord, Period, RatingColour } from "./types";
 
 export type RamTrend = "worse" | "better" | "flat";
@@ -18,6 +18,15 @@ export type RamRow = {
   toleranceText: string;
   status: RatingColour;
   trend: RamTrend;
+  /** Last month's value and status, for the prior-month column. */
+  prevValueText: string | null;
+  prevStatus: RatingColour | null;
+  /** Which way the number moved, separate from whether that is good or bad. */
+  move: "up" | "down" | "flat";
+  /** One wording for the position everywhere: "3 open · limit 0 · tolerance 2". */
+  position: string;
+  /** Past its path-to-green date and still outside appetite. */
+  overdue: boolean;
   /** Monthly values, oldest first. */
   series: { period: Period; value: number }[];
   path: PathToGreenRecord | null;
@@ -53,6 +62,7 @@ export function buildRamRows(
       const moved = before === undefined ? 0 : current.value - before;
       const worse = ram.direction === "higherIsWorse" ? moved > 0 : moved < 0;
       const status = computeRamStatus(ram, current.value);
+      const path = data.pathsToGreen.find((p) => p.targetType === "ram" && p.targetId === ram.id) ?? null;
       return [
         {
           id: ram.id,
@@ -67,8 +77,13 @@ export function buildRamRows(
           toleranceText: thresholdText(ram.tolerance, ram.unit),
           status,
           trend: moved === 0 ? "flat" : worse ? "worse" : "better",
+          prevValueText: before === undefined ? null : formatRamValue(before, ram.unit),
+          prevStatus: before === undefined ? null : computeRamStatus(ram, before),
+          move: moved === 0 ? "flat" : moved > 0 ? "up" : "down",
+          position: ramPosition(ram, current.value),
+          overdue: !!path && status !== "green" && path.targetDate < data.config.asOf,
           series: values.map((v) => ({ period: v.period, value: v.value })),
-          path: data.pathsToGreen.find((p) => p.targetType === "ram" && p.targetId === ram.id) ?? null,
+          path,
           forNextBoardRiskCommittee: status === "red",
         },
       ];

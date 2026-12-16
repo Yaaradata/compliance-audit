@@ -312,8 +312,9 @@ const LIQUIDITY_EXPOSURE = available({
     {
       id: "lcr",
       label: "LCR",
-      value: 142,
-      appetite: 100,
+      // RAM-LQ-01 November value and limit (regulatory minimum 100%).
+      value: 148,
+      appetite: 120,
       status: "WITHIN",
       unit: "%",
       derivation: "RULE",
@@ -322,8 +323,9 @@ const LIQUIDITY_EXPOSURE = available({
     {
       id: "nsfr",
       label: "NSFR",
+      // RAM-LQ-02 November value and limit.
       value: 118,
-      appetite: 100,
+      appetite: 110,
       status: "WITHIN",
       unit: "%",
       derivation: "RULE",

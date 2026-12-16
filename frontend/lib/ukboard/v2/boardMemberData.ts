@@ -114,35 +114,6 @@ export const EARLY_WARNINGS: { name: string; when: string; unitId: string; tone:
   { name: "High-LTV share", when: "Amber by Q2 2027", unitId: "u-hltv", tone: "amber" },
 ];
 
-/* ── Risk tiers (3 each) ────────────────────────────────────────────── */
-
-export const RISK_TIERS: { tier: "Top" | "Emerging" | "Obligatory"; items: { name: string; status: string; tone: Tone; trend: "up" | "down" | "flat" | "none"; owner: string; drawer: string }[] }[] = [
-  {
-    tier: "Top",
-    items: [
-      { name: "Savings growth vs crime-check capacity", status: "Amber", tone: "amber", trend: "up", owner: "Head of Financial Crime", drawer: "metric:u-capacity" },
-      { name: "Liquidity and funding headroom narrowing", status: "Amber soon", tone: "amber", trend: "down", owner: "Treasurer", drawer: "metric:u-lcr" },
-      { name: "High-LTV mortgage concentration", status: "Within", tone: "green", trend: "up", owner: "Chief Credit Officer", drawer: "metric:u-hltv" },
-    ],
-  },
-  {
-    tier: "Emerging",
-    items: [
-      { name: "AI impersonation fraud", status: "Not measured", tone: "grey", trend: "none", owner: "Head of Financial Crime", drawer: "horizon" },
-      { name: "Agent-initiated payments", status: "Watching", tone: "grey", trend: "none", owner: "Risk owner not named", drawer: "horizon" },
-      { name: "New incident-reporting rules", status: "18 Mar 2027", tone: "grey", trend: "none", owner: "Chief Operating Officer", drawer: "horizon" },
-    ],
-  },
-  {
-    tier: "Obligatory",
-    items: [
-      { name: "Customer restriction", status: "Red", tone: "red", trend: "up", owner: "Head of Financial Crime", drawer: "metric:u-restriction" },
-      { name: "Monitoring coverage", status: "Unconfirmed", tone: "grey", trend: "down", owner: "Head of Financial Crime", drawer: "metric:u-screening" },
-      { name: "Sanctions list coverage", status: "Unconfirmed", tone: "grey", trend: "flat", owner: "Head of Financial Crime", drawer: "metric:u-screening" },
-    ],
-  },
-];
-
 /* ── 5.3 Customers ──────────────────────────────────────────────────── */
 
 /** All four outcomes are within tolerance (existing headline u-cd: 4 of 4); two key measures are amber. */
@@ -226,8 +197,9 @@ export interface OptionImpact {
 }
 
 export const D1_OPTIONS: OptionImpact[] = [
-  { option: "Restore capacity", growth: "Campaign goes ahead · +£300m inflow kept", risk: "Queue below amber", cost: "+13 handlers · ~£0.8m a year", toGreen: "~10 weeks", recommended: true },
-  { option: "Pace growth", growth: "Campaign delayed a quarter · −£300m vs plan", risk: "Queue below amber", cost: "None", toGreen: "~6 weeks" },
+  { option: "Restore capacity, move the campaign to Feb", growth: "About £150m inflow moves to Q1", risk: "Queue below amber by about mid-Feb 2027", cost: "+13 handlers · ~£0.8m a year", toGreen: "~10 weeks", recommended: true },
+  { option: "Restore capacity, campaign on 8 Dec", growth: "Campaign goes ahead", risk: "Queue above amber until about mid-Feb 2027", cost: "+13 handlers · ~£0.8m a year", toGreen: "~10 weeks" },
+  { option: "Pace savings growth", growth: "About £300m less inflow vs plan", risk: "Queue below amber in about 6 weeks", cost: "None", toGreen: "~6 weeks" },
 ];
 
 export const D3_OPTIONS: { option: string; impact: string }[] = [
@@ -239,25 +211,30 @@ export const D3_OPTIONS: { option: string; impact: string }[] = [
 export const D2_BOARD_ASKS = ["Who decides each route, and by when?", "Why are 24,000 openings still not checked?", "What do we tell the 104 customers?"];
 
 export const DUE_FOR_REVIEW: { item: string; detail: string; tone: Tone; drawer: string }[] = [
-  { item: "Temporary high-LTV limit", detail: "expired 06 Oct · register not updated", tone: "red", drawer: "metric:u-hltv" },
+  { item: "Temporary high-LTV limit", detail: "expired 2 Sep · register not updated", tone: "red", drawer: "metric:u-hltv" },
   { item: "Savings onboarding tension", detail: "review 27 days overdue", tone: "red", drawer: "franchise:O2" },
 ];
 
 /* ── 5.6 Ownership ──────────────────────────────────────────────────── */
 
-export type SignOffMark = "on_time" | "late" | "missing" | "early";
+export type SignOffMark = "on_time" | "late" | "missing" | "early" | "pending";
 
 /** Month of the numbers, Oct 2025 – Sep 2026 (each signed early the following month). */
 export const SIGNOFF_MONTHS = ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];
 
 const strip = (overrides: Record<string, SignOffMark>): SignOffMark[] => SIGNOFF_MONTHS.map((m) => overrides[m] ?? "on_time");
 
+/** Every owner of an appetite metric, Oct 2025 – Sep 2026. "Pending" = September attestation due 8 Nov, after the data cut-off. */
 export const SIGNOFF_HISTORY: { role: string; marks: SignOffMark[] }[] = [
-  { role: "Head of Financial Crime", marks: strip({ Aug: "late", Sep: "late" }) },
+  { role: "Head of Financial Crime", marks: strip({ Jun: "missing", Jul: "missing", Aug: "late", Sep: "early" }) },
+  { role: "Chief Information Security Officer", marks: strip({ Mar: "late", Sep: "pending" }) },
+  { role: "Head of Fraud", marks: strip({ Sep: "pending" }) },
+  { role: "Head of Compliance", marks: strip({ Jul: "late" }) },
+  { role: "Chief Customer Officer", marks: strip({ Apr: "late" }) },
   { role: "Treasurer", marks: strip({}) },
   { role: "Chief Credit Officer", marks: strip({}) },
-  { role: "Head of Compliance", marks: strip({ Jul: "late" }) },
-  { role: "Data owner (payments)", marks: strip({ Jun: "missing", Jul: "missing", Sep: "early" }) },
+  { role: "Chief Financial Officer", marks: strip({}) },
+  { role: "Head of Mortgages", marks: strip({}) },
 ];
 
 export const ISSUES_FOUND = {
@@ -295,5 +272,5 @@ export const REG_CALENDAR: { date: string; item: string; tone: Tone }[] = [
 
 /* ── Briefing meta ──────────────────────────────────────────────────── */
 
-export const PACK_META = "Board pack for 15 Dec · prepared 15 Oct · 12 measures · 3 decisions";
-export const SINCE_LAST_BOARD = "Since last board: 6 moved · 0 new red · restriction breaches up 41";
+export const PACK_META = "Committee pack for 15 Dec · ratings as at 30 Sep · events to 27 Oct · 12 appetite metrics · 3 board calls";
+export const SINCE_LAST_BOARD = "Since 31 Aug: 3 metrics changed status · 0 new red · restriction breaches up 41 vs the Aug run";

@@ -2,14 +2,15 @@
 
 /**
  * UK Board v2 — the 12-measure table and the decision paper.
- * MeasureTable: one row per board measure grouped by tier (Top · Emerging · Obligatory Level 0). With
+ * MeasureTable: one row per appetite metric grouped by Level-1 risk. With
  * visuals (Board Risk appetite, CRO Risk & roll-up) a row shows the statement, the measure visual,
  * amber trigger, limit, leading or lagging, stance, roll-up and status; the Chair's version is text
  * only (value · threshold · roll-up · pill). A row expands inline to its sparkline, Level 2 rows and
  * red Level 3 controls (ExceptionTree applies the persona's visibility) and names the row's feed.
  */
 import { Fragment, useState } from "react";
-import { historyOf, measure, measuresByTier, MEASURES, REPORTABLE_EVENTS, thresholdCells, TIER_INFO, type Measure } from "@/lib/ukboard/v2/boardStore";
+import { historyOf, measure, MEASURES, REPORTABLE_EVENTS, thresholdCells, type Measure } from "@/lib/ukboard/v2/boardStore";
+import { measuresByL1, personLabel, RAG_WORD } from "@/lib/ukboard/v2/riskProfile";
 import { ExceptionTree, RollupChip } from "./appetite";
 import { MeasureVisual, Sparkline, StanceLine } from "./visuals";
 import { useDrawer } from "./drawerContext";
@@ -25,19 +26,17 @@ function MeasureTable({ visuals }: { visuals?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   // Tables show at most 8 rows: the measures outside appetite, then "+n more" for those within.
-  const groups = measuresByTier()
-    .map((g) => ({ ...g, rows: all ? g.rows : g.rows.filter((m) => m.status !== "within") }))
-    .filter((g) => g.rows.length);
+  const groups = measuresByL1((m) => all || m.status !== "within").map((g) => ({ tier: g.risk.id, name: g.risk.name, rating: g.rating, rows: g.rows }));
   const hidden = all ? 0 : MEASURES.filter((m) => m.status === "within").length;
   useFigures([...groups.flatMap((g) => g.rows.map((m) => `m:${m.id}`))]);
   const row = `grid min-h-10 ${visuals ? VISUAL_COLS : TEXT_COLS} items-center gap-3 px-4 py-1 text-[13px] leading-snug`;
   const head = `${row} !min-h-7 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500`;
   return (
-    <Card title="Board measures" flush>
+    <Card title="Risk appetite metrics" flush>
       <div {...(visuals ? { "data-chart": "measure-visuals" } : {})}>
         {visuals ? (
           <div className={head}>
-            <span>Board measure</span>
+            <span>Appetite metric</span>
             <span>Position</span>
             <span className="xl:hidden">Amber · limit</span>
             <span className="hidden xl:block">Amber</span>
@@ -49,7 +48,7 @@ function MeasureTable({ visuals }: { visuals?: boolean }) {
           </div>
         ) : (
           <div className={head}>
-            <span>Board measure</span>
+            <span>Appetite metric</span>
             <span>Value</span>
             <span>Threshold</span>
             <span>Below</span>
@@ -59,7 +58,7 @@ function MeasureTable({ visuals }: { visuals?: boolean }) {
         {groups.map((g) => (
           <Fragment key={g.tier}>
             <p className="border-t border-slate-200 bg-slate-50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              {TIER_INFO[g.tier].label} <span className="font-normal normal-case tracking-normal">· {TIER_INFO[g.tier].meaning}</span>
+              {g.name} <span className="font-normal normal-case tracking-normal">· Level-1 risk {RAG_WORD[g.rating]}</span>
             </p>
             {g.rows.map((m) => (
               <MeasureRow key={m.id} m={m} row={row} visuals={visuals} expanded={openId === m.id} onToggle={() => setOpenId(openId === m.id ? null : m.id)} />
@@ -81,7 +80,12 @@ function MeasureRow({ m, row, visuals, expanded, onToggle }: { m: Measure; row: 
   const rail = m.status === "red" ? "border-l-red-500" : m.status === "amber" ? "border-l-amber-500" : "border-l-transparent";
   const t = thresholdCells(m);
   const h = historyOf(m.id);
-  const name = <span className={m.status === "within" ? "text-slate-600" : "font-semibold text-slate-900"}>{m.name}</span>;
+  const name = (
+    <span className="min-w-0">
+      <span className={m.status === "within" ? "text-slate-600" : "font-semibold text-slate-900"}>{m.name}</span>
+      <span className="block text-xs text-slate-500">{`31 Aug: ${m.prior.value}`}</span>
+    </span>
+  );
   return (
     <div className={`border-l-[3px] border-t border-t-slate-100 ${rail}`}>
       <button type="button" aria-expanded={expanded} onClick={onToggle} className={`block w-full text-left hover:bg-slate-50 ${focus}`}>
@@ -121,9 +125,9 @@ function MeasureRow({ m, row, visuals, expanded, onToggle }: { m: Measure; row: 
             <b className="text-[15px] font-semibold tabular-nums text-slate-900">{m.short ?? m.value}</b>
             {h ? <Sparkline values={h.values} amber={m.amber} limit={m.limit} status={m.status} label={`${m.name}, last ${h.span}`} /> : <span>History from Q3 2026</span>}
             <span className="inline-flex items-center gap-1">
-              <DeltaMark d={m.delta} /> vs {m.delta?.since ?? "Q2"}
+              <DeltaMark d={m.delta} />
             </span>
-            <span>Risk owner: {m.owner}</span>
+            <span>Risk owner: {personLabel(m.owner)}</span>
           </div>
           <ExceptionTree m={m} />
           <div className="mt-2 flex flex-wrap items-center justify-end gap-2">

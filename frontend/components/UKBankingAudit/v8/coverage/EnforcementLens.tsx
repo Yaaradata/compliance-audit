@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { formatConsequence } from "@/lib/ukbankingaudit/v8/precedentCorpus";
 import type { Precedent } from "@/lib/ukbankingaudit/v8/types";
+import { displayDate } from "@/lib/ukbankingaudit/v8/alignedFormat";
 import type { EnforcementNoticeItem } from "@/lib/ukbankingaudit/v8/enforcementCoverage";
 
 const POSTURE_STYLE: Record<Precedent["admissionPosture"], string> = {
@@ -69,7 +70,7 @@ export function EnforcementLens({ notices, openDrawer }: Props) {
   if (!notices.length) {
     return (
       <p className="text-sm text-slate-500">
-        No enforcement notices in the last 18 months reach controls you own.
+        No FCA enforcement notices in the last 18 months reach a control or requirement you own.
       </p>
     );
   }
@@ -86,7 +87,7 @@ export function EnforcementLens({ notices, openDrawer }: Props) {
           >
             {notices.map((n) => (
               <option key={n.id} value={n.id}>
-                {n.regulatorBody} — {n.publishedDate}
+                {n.regulatorBody} — {n.precedent.respondent} — {displayDate(n.publishedDate)}
               </option>
             ))}
           </select>
@@ -97,7 +98,7 @@ export function EnforcementLens({ notices, openDrawer }: Props) {
             <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-600">
               <span className="font-semibold text-slate-800">{item.precedent.regulator}</span>
               <span className="text-slate-300">·</span>
-              <span>{item.publishedDate}</span>
+              <span>{displayDate(item.publishedDate)}</span>
               <span className="text-slate-300">·</span>
               <span>{item.precedent.respondent}</span>
               <span className="text-slate-300">·</span>
@@ -133,7 +134,7 @@ export function EnforcementLens({ notices, openDrawer }: Props) {
             <h3 className="mt-2 text-sm font-bold text-slate-900">{item.title}</h3>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{item.summary}</p>
             <div className="mt-1.5 text-[10px] text-slate-500">
-              Published {item.publishedDate} · Applicability {item.applicabilityStatus.replace(/_/g, " ")}
+              Published {displayDate(item.publishedDate)} · Applicability {item.applicabilityStatus.replace(/_/g, " ")}
             </div>
           </>
         ) : null}

@@ -36,9 +36,9 @@ test("plain words replace board jargon", () => {
 
 import { PERSONA_VIEWS, sectionsOf } from "./personaViews";
 
-test("board 5 tabs, chair 3, CRO 4; no section repeats within a persona", () => {
+test("board 6 tabs, chair 3, CRO 4; no section repeats within a persona", () => {
   for (const [id, v] of Object.entries(PERSONA_VIEWS)) {
-    assert.equal(v.tabs.length, { board: 5, chair: 3, cro: 4 }[id], id);
+    assert.equal(v.tabs.length, { board: 6, chair: 3, cro: 4 }[id], id);
     assert.ok(v.tabs.some((t) => t.id === v.defaultTab), `${id} default tab`);
     const all = v.tabs.flatMap(sectionsOf);
     assert.deepEqual(all.filter((s, i) => all.indexOf(s) !== i), [], `${id} repeats`);
@@ -61,4 +61,5 @@ test("board member seed ties out to existing data", () => {
   assert.equal(LINE_GROWTH.length, 4);
   assert.equal(JOURNEYS.filter((j) => !j.aligned).length, 2);
   assert.equal(TENSIONS.filter((t) => t.status === "Regulatory floor, not tradeable").length, 1);
+  assert.equal(SIGNOFF_HISTORY.length, 9, "every appetite-metric owner has an attestation record");
 });

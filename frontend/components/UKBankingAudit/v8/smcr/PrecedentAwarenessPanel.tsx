@@ -5,6 +5,7 @@ import { formatGbp } from "@/lib/ukbankingaudit/v8/precedentCorpus";
 import { CRSA_DATA, RISK_DOMAINS_V4 } from "@/lib/ukbankingaudit/v8/riskDomainsV8";
 import type { CrsaControl, Precedent, RagStatus } from "@/lib/ukbankingaudit/v8/types";
 import {
+  SMCR_AWARENESS_ATTESTATION_FLOOR,
   attestationCutoffForSmf,
   precedentsSinceAttestation,
   unacknowledgedPrecedentRows,
@@ -14,6 +15,8 @@ import {
 import { ClaimLine, ClaimLegend } from "@/components/UKBankingAudit/v8/ClaimLine";
 import { useBoardRole } from "@/components/UKBankingAudit/v8/boardRoleContext";
 import { canDisposition } from "@/lib/ukbankingaudit/v8/dispositions";
+import { buildEnforcementNotices, enforcementWindowStart } from "@/lib/ukbankingaudit/v8/enforcementCoverage";
+import { groupSetRequirements } from "@/components/UKBankingAudit/ukTraceRuntime";
 
 const POSTURE_STYLE: Record<Precedent["admissionPosture"], string> = {
   admitted: "border-slate-300 bg-slate-100 text-slate-700",
@@ -100,20 +103,28 @@ export function PrecedentAwarenessPanel({ smf, trail, onAcknowledge, onOpenEvide
   const [rationale, setRationale] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const allRows = useMemo(
-    () =>
-      precedentsSinceAttestation({
-        smfId: smf.id,
-        smfFunction: smf.smfFunction,
-        lastAttestationDate: smf.lastAttestationDate,
-        accountableControlIds: smf.accountableControlIds,
-      }),
-    [smf],
-  );
+  // One rule everywhere (same list as the RCSA enforcement applicability queue):
+  // FCA enforcement notices published in the last 18 months that reach a control
+  // or requirement we own — then those within this SMF's accountability and
+  // published after the SMF's attestation cutoff.
+  const allRows = useMemo(() => {
+    const inScope = new Set(
+      buildEnforcementNotices({ groupSetRequirements: groupSetRequirements || [] }).map((n) => n.id),
+    );
+    return precedentsSinceAttestation({
+      smfId: smf.id,
+      smfFunction: smf.smfFunction,
+      lastAttestationDate: smf.lastAttestationDate,
+      accountableControlIds: smf.accountableControlIds,
+    }).filter((row) => inScope.has(row.precedent.id));
+  }, [smf]);
 
   const unacked = useMemo(() => unacknowledgedPrecedentRows(allRows, trail), [allRows, trail]);
   const ackedCount = allRows.length - unacked.length;
   const cutoff = attestationCutoffForSmf(smf.id, smf.lastAttestationDate);
+  const cutoffLabel = SMCR_AWARENESS_ATTESTATION_FLOOR[smf.id]
+    ? `since your annual SoR attestation on ${formatUkDate(cutoff)}`
+    : `since your last quarterly attestation on ${formatUkDate(cutoff)}`;
 
   return (
     <section className="rounded-xl border border-indigo-200 bg-indigo-50/30 p-5 shadow-sm">
@@ -121,7 +132,8 @@ export function PrecedentAwarenessPanel({ smf, trail, onAcknowledge, onOpenEvide
         <div>
           <h3 className="text-sm font-semibold text-slate-900">Enforcement read-across</h3>
           <p className="mt-0.5 text-[11px] text-slate-600">
-            Published since you attested on {formatUkDate(cutoff)} · touching controls you own.
+            FCA enforcement notices published in the last 18 months (since {formatUkDate(enforcementWindowStart())}) that
+            reach a control or requirement you own · read across {cutoffLabel}.
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -137,21 +149,21 @@ export function PrecedentAwarenessPanel({ smf, trail, onAcknowledge, onOpenEvide
       {unacked.length > 0 ? (
         <div className="mb-3 rounded-lg border border-indigo-100 bg-indigo-50/40 px-3 py-2">
           <ClaimLine derivation="RULE" evidenceRef="PREC-AWARENESS-POP" onOpenEvidence={onOpenEvidence}>
-            Population filter: noticeDate after your attestation cutoff, then mechanism ∩ your mapped
-            domains. No model ranks the list.
+            Population filter: FCA notices in the last 18 months reaching a control or requirement we own (the
+            RCSA enforcement applicability queue), then your mapped domains and your attestation cutoff. No model ranks the list.
           </ClaimLine>
         </div>
       ) : null}
 
       {unacked.length === 0 ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-6 text-center">
-          <p className="text-sm font-medium text-emerald-900">Nothing published since you attested.</p>
+          <p className="text-sm font-medium text-emerald-900">Nothing outstanding {cutoffLabel}.</p>
           <p className="mt-1 text-xs text-emerald-800">
             The population is closed and countable — this is a genuine all-clear for the period.
           </p>
           <ClaimLine derivation="RULE" evidenceRef="PREC-CORPUS-CLOSED" onOpenEvidence={onOpenEvidence}>
             {allRows.length === 0
-              ? "Zero UK Final Notices in corpus with noticeDate after attestation cutoff map to your accountability boundary."
+              ? "No FCA enforcement notice in the last 18 months published after your attestation cutoff reaches a control or requirement within your accountability."
               : `${allRows.length} notice(s) in scope are already recorded on your reasonable-steps trail.`}
           </ClaimLine>
         </div>

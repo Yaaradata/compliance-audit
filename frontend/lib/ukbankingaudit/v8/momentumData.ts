@@ -3,7 +3,8 @@
  * Precedents remain REAL and are never mixed with this.
  *
  * Twelve-period KRI history aligned to REVIEW_DATES. Last value MUST equal the
- * current KRI value on riskDomainsV4. Projection is deterministic least-squares
+ * current KRI value on riskDomainsV4. Where a KRI has a v8 RAM (data/rams.ts),
+ * the last six values are that RAM's Jun–Nov 2026 series. Projection is deterministic least-squares
  * over the trailing three periods only — no ML (PRA SS1/23 model governance).
  */
 import { RISK_DOMAINS_V8_BASE as RISK_DOMAINS_V4 } from "@/lib/ukbankingaudit/v8/riskDomainsV8";
@@ -50,13 +51,13 @@ export const KRI_HISTORY: KriHistory[] = [
     domainId: "liquidity",
     kriLabel: "LCR",
     direction: "higher-is-better",
-    values: [155, 154, 152, 151, 149, 148, 147, 146, 145, 144, 143, 142],
+    values: [158, 157, 157, 156, 156, 155, 155, 153, 152, 150, 149, 148],
   },
   {
     domainId: "liquidity",
     kriLabel: "NSFR",
     direction: "higher-is-better",
-    values: [124, 123, 123, 122, 122, 121, 121, 120, 120, 119, 119, 118],
+    values: [124, 123, 122, 121, 120, 120, 119, 119, 118, 118, 118, 118],
   },
 
   // CONDUCT
@@ -86,7 +87,13 @@ export const KRI_HISTORY: KriHistory[] = [
     domainId: "fincrime",
     kriLabel: "KYC Periodic Review Backlog",
     direction: "lower-is-better",
-    values: [1850, 2010, 2240, 2480, 2710, 2960, 3180, 3390, 3610, 3820, 4020, 4210],
+    values: [2960, 3180, 3390, 3610, 3820, 4020, 4210, 4240, 4270, 4310, 4350, 4380],
+  },
+  {
+    domainId: "fincrime",
+    kriLabel: "AML Alert Backlog above SLA",
+    direction: "lower-is-better",
+    values: [3.2, 3.4, 3.5, 3.7, 3.9, 4.2, 4.6, 4.8, 5.1, 5.4, 5.9, 6.4],
   },
   {
     domainId: "fincrime",
@@ -98,7 +105,7 @@ export const KRI_HISTORY: KriHistory[] = [
     domainId: "fincrime",
     kriLabel: "TM Alerts Closed in SLA",
     direction: "higher-is-better",
-    values: [97, 96, 96, 95, 94, 93, 92, 91, 90, 89, 87, 86],
+    values: [97, 96, 96, 95, 94, 94, 93, 92, 91, 89, 88, 86],
   },
   {
     domainId: "fincrime",
@@ -110,7 +117,7 @@ export const KRI_HISTORY: KriHistory[] = [
     domainId: "fincrime",
     kriLabel: "Sanctions Screening Coverage",
     direction: "higher-is-better",
-    values: [100, 100, 100, 100, 100, 99.99, 99.98, 99.97, 99.95, 99.93, 99.91, 99.9],
+    values: [100, 100, 100, 100, 99.95, 99.92, 99.9, 99.9, 99.9, 99.9, 99.9, 99.9],
   },
 
   // OPSRES

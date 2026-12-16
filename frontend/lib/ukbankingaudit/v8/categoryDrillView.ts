@@ -5,6 +5,8 @@
 import { buildCategoryTile, formatDate, type CategoryTileView } from "./boardView";
 import {
   boardIncidents,
+  computeRamStatus,
+  ramPosition,
   computeCategoryRating,
   computeControlEffectiveness,
   computeTrend,
@@ -14,6 +16,7 @@ import {
   V8_ENGINE_DATA,
   type EngineData,
 } from "./engine";
+import { level2Of } from "./firmSetup";
 import { buildRamRows, type RamRow } from "./riskAppetiteView";
 import type {
   ControlResult,
@@ -262,4 +265,62 @@ export function buildCategoryDrill(
 /** One line under the cyber remediation: "cause · owner · target date · 2nd line". */
 export function pathSummaryText(path: PathToGreenRecord): string {
   return [path.cause, path.owner, formatDate(path.targetDate), `2nd line ${path.secondLineVerdict}`].join(" · ");
+}
+
+// ─── Level 2 → 3 chain, with the metrics and controls under each Level-2 risk ──
+
+export type Level2Row = {
+  label: string;
+  level3: string[];
+  /** Worst metric status under this Level-2 risk; green when it has none outside appetite. */
+  colour: RatingColour;
+  rams: { id: string; name: string; position: string; status: RatingColour }[];
+  controls: { id: string; name: string; tier: RatedControl["tier"]; result: ControlResult | null }[];
+};
+
+const COLOUR_WEIGHT: Record<RatingColour, number> = { green: 0, amber: 1, red: 2 };
+
+export function buildLevel2Rows(
+  categoryId: string,
+  period: Period = V8_ENGINE_DATA.config.currentPeriod,
+  data: EngineData = V8_ENGINE_DATA,
+): Level2Row[] {
+  const node = data.config.riskTaxonomy.find((n) => n.id === categoryId);
+  return (node?.children ?? []).map((l2) => {
+    const rams = data.rams
+      .filter((ram) => ram.categoryId === categoryId && level2Of(ram, data.config) === l2.label)
+      .flatMap((ram) => {
+        const value = data.ramValues.find((v) => v.ramId === ram.id && v.period === period)?.value;
+        return value === undefined
+          ? []
+          : [{ id: ram.id, name: ram.name, position: ramPosition(ram, value), status: computeRamStatus(ram, value) }];
+      });
+    const controls = data.controls
+      .filter((c) => c.categoryId === categoryId && level2Of(c, data.config) === l2.label)
+      .map((c) => ({ id: c.id, name: c.name, tier: c.tier, result: controlStanding(c.id, period, data)?.result ?? null }));
+    const worstRam = rams.reduce<RatingColour>((w, r) => (COLOUR_WEIGHT[r.status] > COLOUR_WEIGHT[w] ? r.status : w), "green");
+    const controlColour: RatingColour = controls.some((c) => c.tier === "critical" && c.result === "not_effective")
+      ? "amber"
+      : "green";
+    return {
+      label: l2.label,
+      level3: (l2.children ?? []).map((l3) => l3.label),
+      colour: COLOUR_WEIGHT[controlColour] > COLOUR_WEIGHT[worstRam] ? controlColour : worstRam,
+      rams,
+      controls,
+    };
+  });
+}
+
+/** Every path to green in a category, latest green date first. */
+export function categoryPaths(categoryId: string, data: EngineData = V8_ENGINE_DATA): PathToGreenRecord[] {
+  const categoryOf = (p: PathToGreenRecord) =>
+    p.targetType === "ram"
+      ? data.rams.find((r) => r.id === p.targetId)?.categoryId
+      : p.targetType === "control"
+        ? data.controls.find((c) => c.id === p.targetId)?.categoryId
+        : data.incidents.find((i) => i.id === p.targetId)?.categoryId;
+  return data.pathsToGreen
+    .filter((p) => categoryOf(p) === categoryId)
+    .sort((a, b) => b.targetDate.localeCompare(a.targetDate) || a.id.localeCompare(b.id));
 }

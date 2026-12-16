@@ -224,7 +224,7 @@ export function AuditList({ refs }: { refs: string[] }) {
   return (
     <div className="text-xs">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`font-semibold text-slate-700 ${focus} rounded`}>
-        {open ? "▾" : "▸"} History ({rows.length})
+        {open ? "▾" : "▸"} Actions this session ({rows.length})
       </button>
       {open ? (
         rows.length ? (
@@ -236,7 +236,7 @@ export function AuditList({ refs }: { refs: string[] }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-slate-400">No entries yet</p>
+          <p className="mt-1 text-slate-400">No actions taken in this session</p>
         )
       ) : null}
     </div>

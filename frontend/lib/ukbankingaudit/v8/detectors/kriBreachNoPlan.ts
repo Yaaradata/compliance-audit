@@ -6,9 +6,9 @@
  * KriBar and RemediationTimeline render side by side in v4 but are never joined;
  * this detector joins them.
  *
- * The v4 mock data contains this: fincrime KYC refresh backlog 4,210 vs appetite
- * <1,000, alert closure 86% vs target >=95%, and the step "Remediate medium /
- * low-risk backlog" is Delayed at 0% progress.
+ * The v8 data contains this: fincrime KYC refresh backlog 4,380 vs limit 1,000
+ * (RAM-FC-02, amber), five Fraud & Financial Crime KRIs above limit, and the step
+ * "Remediate medium / low-risk backlog" is Delayed at 0% progress.
  */
 import { RISK_DOMAINS_V4 } from "../riskDomainsV8";
 import { getPrecedentById } from "../precedentCorpus";
@@ -24,8 +24,8 @@ const ALTERNATIVE_EXPLANATION =
 const PRECEDENT_ID = "uk-monzo-2025";
 
 function kriLabel(kri: DomainKri): string {
-  const value = kri.unit === "%" ? `${kri.value}%` : kri.value.toLocaleString();
-  const target = kri.unit === "%" ? `target ${kri.target}%` : `appetite ${kri.target.toLocaleString()}`;
+  const value = kri.unit === "%" ? `${kri.value}%` : kri.value.toLocaleString("en-GB");
+  const target = kri.unit === "%" ? `limit ${kri.target}%` : `limit ${kri.target.toLocaleString("en-GB")}`;
   return `${kri.label} at ${value} (${target})`;
 }
 

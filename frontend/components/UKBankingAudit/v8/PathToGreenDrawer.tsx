@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { savePathToGreen } from "@/lib/ukbankingaudit/v8/riskStore";
 import type { PathToGreenRecord } from "@/lib/ukbankingaudit/v8/types";
+import { ownerLabel } from "@/lib/ukbankingaudit/v8/firmSetup";
 import { useRiskState } from "./useRiskStore";
 
 export type PathTarget = {
@@ -130,12 +131,22 @@ export function PathToGreenDrawer({ target, onClose }: { target: PathTarget; onC
               />
             </label>
             <label className={LABEL}>
-              Owner
+              Owner (1st line)
               <input className={FIELD} value={form.owner} onChange={(e) => set("owner", e.target.value)} />
+              {form.owner ? <span className="text-[11px] font-normal text-slate-500">{ownerLabel(form.owner)}</span> : null}
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <label className={LABEL}>
-                Target date
+                Back to amber by
+                <input
+                  type="date"
+                  className={FIELD}
+                  value={form.amberDate ?? ""}
+                  onChange={(e) => set("amberDate", e.target.value || null)}
+                />
+              </label>
+              <label className={LABEL}>
+                Back to green by
                 <input
                   type="date"
                   className={FIELD}

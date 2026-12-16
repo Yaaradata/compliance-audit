@@ -15,6 +15,11 @@ import { INCIDENTS, INCIDENT_CONTROL_LINKS } from "./data/incidents";
 import { RAMS, RAM_VALUES } from "./data/rams";
 import { PRECEDENTS } from "./precedentCorpus";
 import { getRiskState } from "./riskStore";
+import mockDataV8 from "../mockDataV8";
+import { buildEnforcementNotices, enforcementWindowStart } from "./enforcementCoverage";
+import { SMCR_AWARENESS_ATTESTATION_FLOOR, precedentsSinceAttestation } from "./smcrPrecedentAwareness";
+import { CRSA_MECHANISM_TAGS } from "./riskDomainsV8";
+import { displayDate } from "./alignedFormat";
 
 export type DerivationKind = "RULE" | "LLM";
 
@@ -40,6 +45,38 @@ const UK_VERIFIED = PRECEDENTS.filter((p) => p.jurisdiction === "UK" && p.confid
 const UK_PROBABLE = PRECEDENTS.filter((p) => p.jurisdiction === "UK" && p.confidence === "probable").length;
 const UK_UNVERIFIED = PRECEDENTS.filter((p) => p.jurisdiction === "UK" && p.confidence === "unverified").length;
 
+/**
+ * One enforcement rule everywhere: FCA notices published in the last 18 months
+ * that reach a control or requirement we own. The SMF17 read-across shows the
+ * same list (all published after the annual SoR attestation on 1 Mar 2025).
+ */
+type GsrRow = Parameters<typeof buildEnforcementNotices>[0]["groupSetRequirements"][number];
+const GSRS = ((mockDataV8 as unknown as { groupSetRequirements?: GsrRow[] }).groupSetRequirements ?? []) as GsrRow[];
+const ENF_NOTICES = buildEnforcementNotices({ groupSetRequirements: GSRS });
+const ENF_IDS = new Set(ENF_NOTICES.map((n) => n.id));
+const ENF_WINDOW_START = enforcementWindowStart();
+const UK_FCA_COUNT = PRECEDENTS.filter((p) => p.jurisdiction === "UK" && p.regulator === "FCA").length;
+const UK_FCA_IN_WINDOW = PRECEDENTS.filter(
+  (p) =>
+    p.jurisdiction === "UK" &&
+    p.regulator === "FCA" &&
+    p.admissionPosture !== "open-investigation" &&
+    p.noticeDate >= ENF_WINDOW_START,
+).length;
+const ENF_LIST = [...ENF_NOTICES]
+  .sort((a, b) => b.publishedDate.localeCompare(a.publishedDate))
+  .map((n) => `${n.precedent.respondent} (${displayDate(n.publishedDate)})`)
+  .join("; ");
+
+const SMF17_ID = "SMF17-PRIYA-PATEL";
+const SMF17_CUTOFF = SMCR_AWARENESS_ATTESTATION_FLOOR[SMF17_ID];
+const SMF17_ROWS = precedentsSinceAttestation({
+  smfId: SMF17_ID,
+  smfFunction: "SMF17",
+  lastAttestationDate: "2026-10-06",
+  accountableControlIds: [],
+}).filter((r) => ENF_IDS.has(r.precedent.id));
+
 const STATIC: Record<string, DerivationRecord> = {
   "PREC-CORPUS-CLOSED": {
     kind: "RULE",
@@ -49,7 +86,7 @@ const STATIC: Record<string, DerivationRecord> = {
     inputs: [
       { label: "Records in corpus", value: String(UK_COUNT) },
       { label: "Jurisdiction", value: "UK" },
-      { label: "Last curated", value: "2026-11-05" },
+      { label: "Last curated", value: "5 Nov 2026" },
     ],
     output: `${UK_COUNT} UK records. ${UK_VERIFIED} verified, ${UK_PROBABLE} probable, ${UK_UNVERIFIED} unverified.`,
     version: "precedent-corpus@1.0.0",
@@ -57,18 +94,20 @@ const STATIC: Record<string, DerivationRecord> = {
   },
   "PREC-AWARENESS-POP": {
     kind: "RULE",
-    question: "Why these 3 notices and not the other 9?",
+    question: `Why these ${SMF17_ROWS.length} notices and not the other ${UK_COUNT - SMF17_ROWS.length} UK records?`,
     method:
-      "Two deterministic filters. First: noticeDate > your attestation cutoff. Second: the notice's failure mechanism intersects the mechanism tags of a control mapped to your SMF function via the responsibilities map. No model is involved in either filter.",
+      "One rule, shared with the RCSA enforcement applicability queue: FCA enforcement notices published in the last 18 months that reach a control or requirement we own (by failure-mechanism tags on CRSA requirements and controls). The read-across then keeps notices in your mapped domains published after your annual SoR attestation. No model is involved in any filter.",
     inputs: [
-      { label: "Your attestation cutoff", value: "1 Mar 2025" },
+      { label: "Your annual SoR attestation", value: SMF17_CUTOFF ? displayDate(SMF17_CUTOFF) : "—" },
+      { label: "Enforcement window starts", value: displayDate(ENF_WINDOW_START) },
       { label: "Domains mapped to you", value: "fincrime" },
-      { label: "Notices in corpus", value: String(UK_COUNT) },
-      { label: "Passing the date filter", value: "5" },
-      { label: "Passing the domain filter", value: "3" },
+      { label: "UK records in corpus", value: String(UK_COUNT) },
+      { label: "FCA notices in the window", value: String(UK_FCA_IN_WINDOW) },
+      { label: "Reaching a control or requirement we own", value: String(ENF_NOTICES.length) },
+      { label: "In your read-across", value: String(SMF17_ROWS.length) },
     ],
-    output: "3 outstanding, none recorded.",
-    version: "awareness-population@1.0.0",
+    output: `${SMF17_ROWS.length} outstanding: ${ENF_LIST}.`,
+    version: "awareness-population@2.0.0",
     evaluatedAt: EVALUATED_AT,
   },
   "DISP-REASON-META": {
@@ -88,15 +127,16 @@ const STATIC: Record<string, DerivationRecord> = {
   },
   "ENF-NOTICE-QUEUE": {
     kind: "RULE",
-    question: "Which notices are unassessed against your CRSA graph?",
+    question: "Which FCA enforcement notices reach a control or requirement we own?",
     method:
-      "Every UK corpus notice is joined to CRSA_MECHANISM_TAGS by failureMechanismTags ∩ domainScope. Notices with zero intersecting tagged controls are queued as unassessed. The queue is a set difference — no model ranks or selects.",
+      "FCA enforcement notices in the corpus published in the last 18 months are joined to our CRSA graph by failure-mechanism tags: a notice is in the queue when a tag matches a tagged CRSA requirement or a tagged control we own. Open investigations are excluded. Each notice carries its applicability status; no model ranks or selects.",
     inputs: [
-      { label: "UK notices in corpus", value: String(UK_COUNT) },
-      { label: "Tagged CRSA refs", value: "6" },
-      { label: "Join key", value: "failureMechanismTags ∩ CRSA_MECHANISM_TAGS" },
+      { label: "FCA notices in corpus", value: String(UK_FCA_COUNT) },
+      { label: "Window starts", value: displayDate(ENF_WINDOW_START) },
+      { label: "Tagged CRSA refs", value: String(Object.keys(CRSA_MECHANISM_TAGS).length) },
+      { label: "Join key", value: "failureMechanismTags ∩ requirement and control tags" },
     ],
-    output: "Unassessed notices listed on the Enforcement coverage strip.",
+    output: `${ENF_NOTICES.length} notices: ${ENF_LIST}. ${ENF_NOTICES.filter((n) => n.applicabilityStatus === "not_assessed").length} not yet assessed.`,
     version: "enforcement-queue@1.0.0",
     evaluatedAt: EVALUATED_AT,
   },

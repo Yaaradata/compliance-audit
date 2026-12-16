@@ -10,7 +10,7 @@
  * Every figure comes from lib/ukboard/v2/boardStore.ts. Nothing here changes a limit or notifies
  * anyone: "Propose a measure" only drafts a proposal to the named owner (local state).
  */
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { CAPACITY } from "@/lib/ukboard/v1/data";
 import {
   ATTACK_SIGNALS,
@@ -34,6 +34,7 @@ import { DetectionTradeoff } from "./agents";
 import { HorizonTimeline, Sparkline } from "./visuals";
 import { useStore } from "./store";
 import { AiTag, btn, focus, type Tone } from "./ui";
+import { personLabel } from "@/lib/ukboard/v2/riskProfile";
 
 /* ── Seed data (new, risks tab only) ─────────────────────────────────── */
 
@@ -60,12 +61,12 @@ function TopRiskCard({ m }: { m: Measure }) {
         <h2 className="text-sm font-semibold leading-snug text-slate-900">{m.name}</h2>
         <StatusPill status={m.status} />
       </div>
-      <p className="text-xs text-slate-500">Risk owner: {m.owner}</p>
+      <p className="text-xs text-slate-500">Risk owner: {personLabel(m.owner)}</p>
       <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
         <b className="text-2xl font-semibold leading-7 tabular-nums text-slate-900">{m.short ?? m.value}</b>
         {h ? <Sparkline values={h.values} amber={m.amber} label={`${m.name}, last ${h.span}`} /> : <span className="text-xs text-slate-400">History from Q3 2026</span>}
         <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-          <DeltaMark d={m.delta} /> vs Q2
+          <DeltaMark d={m.delta} />
         </span>
       </div>
       <p className="mt-1.5 truncate text-xs text-slate-500" title={m.statement}>
@@ -75,7 +76,7 @@ function TopRiskCard({ m }: { m: Measure }) {
         {rows.map((x) => (
           <StatRow key={x.name} label={x.name} value={x.value} comparator={x.threshold} rail={railOf(x.status)} />
         ))}
-        {hidden > 0 ? <p className="border-t border-slate-100 py-1.5 text-xs text-slate-500">{`${hidden} Level 2 within appetite`}</p> : null}
+        {hidden > 0 ? <p className="border-t border-slate-100 py-1.5 text-xs text-slate-500">{`${hidden} supporting metrics within appetite`}</p> : null}
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
         <RollupChip m={m} />
@@ -231,22 +232,7 @@ function NotYetMeasured() {
   );
 }
 
-const noop = () => () => {};
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** Today's date on the client only (the page is prerendered), e.g. "29 Oct". */
-function useToday() {
-  return useSyncExternalStore(
-    noop,
-    () => {
-      const d = new Date();
-      return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === 2026 ? "" : ` ${d.getFullYear()}`}`;
-    },
-    () => null,
-  );
-}
-
 function RegulatoryHorizon() {
-  const today = useToday();
   useFigures(["f:horizon", "f:smf-cert"]);
   const events = [
     { date: SMF_CERT.next, label: "Next SMF certification", tag: `${SMF_CERT.evidence} of ${SMF_CERT.smfs} with evidence`, kind: "regulatory" as const },
@@ -256,7 +242,7 @@ function RegulatoryHorizon() {
   return (
     <Card title="Regulatory horizon" className="h-full">
       <div data-chart="horizon" className="border-t border-slate-100 pt-3">
-        <HorizonTimeline events={events} today={today ?? "1 Oct"} />
+        <HorizonTimeline events={events} today="30 Sep" />
       </div>
     </Card>
   );

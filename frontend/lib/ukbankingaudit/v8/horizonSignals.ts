@@ -55,6 +55,7 @@ const ITEM_TITLE: Record<"industry" | "emerging", BoardSignal["title"]> = {
 };
 
 export function horizonItemToSignal(item: HorizonItem): BoardSignal {
+  // Competition items are market events, read the same way as industry events.
   const type = item.type === "emerging" ? "emerging" : "industry";
   return externalSignal({
     id: item.id,

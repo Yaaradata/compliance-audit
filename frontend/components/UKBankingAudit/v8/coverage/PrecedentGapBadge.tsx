@@ -1,5 +1,6 @@
 "use client";
 
+import { displayDate } from "@/lib/ukbankingaudit/v8/alignedFormat";
 import type { Precedent } from "@/lib/ukbankingaudit/v8/types";
 import { formatConsequence } from "@/lib/ukbankingaudit/v8/precedentCorpus";
 
@@ -40,7 +41,7 @@ export function PrecedentGapBadge({ firmSeverity, precedent }: Props) {
       >
         {precedent.admissionPosture}
       </span>
-      <span className="text-slate-500">{precedent.noticeDate}</span>
+      <span className="text-slate-500">{displayDate(precedent.noticeDate)}</span>
     </div>
   );
 }

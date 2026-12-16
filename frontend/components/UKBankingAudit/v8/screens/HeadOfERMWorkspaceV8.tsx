@@ -18,6 +18,7 @@ import { AppetiteFrameworkPanel } from '@/components/UKBankingAudit/v8/erm';
 import { ExposureConcentrationCard } from '@/components/UKBankingAudit/v8/ExposureLens';
 import { EmptyState, StatusBadge } from './_shared';
 import { v8RefKind } from '@/lib/ukbankingaudit/v8/refRouter';
+import { ALIGNED_KYC_BACKLOG, ALIGNED_TM_SLA } from '@/lib/ukbankingaudit/v8/alignedRiskDomains';
 
 export function HeadOfERMWorkspaceV8({ openDrawer }) {
   const persona = personas.find((p) => p.id === 'head_of_erm');
@@ -27,6 +28,9 @@ export function HeadOfERMWorkspaceV8({ openDrawer }) {
 
   const breachSignals = useMemo(() => domainsWithAppetiteBreachNoPlan(), []);
   const fincrimeDomain = RISK_DOMAINS_V4.find((d) => d.id === 'fincrime');
+  // Same count as the risk appetite (RAM-FC-02…06 amber): domain KRIs not GREEN.
+  const fincrimeOutside = (fincrimeDomain?.kris || []).filter((k) => k.status !== 'GREEN').length;
+  const fincrimeRed = (fincrimeDomain?.kris || []).filter((k) => k.status === 'RED').length;
 
   const kriUniverse = useMemo(() => {
     return (kris || []).map((k) => {
@@ -93,9 +97,11 @@ export function HeadOfERMWorkspaceV8({ openDrawer }) {
 
         {breachSignals.length > 0 ? (
           <div className="rounded-lg border border-rose-200 bg-rose-50/30 px-4 py-2 text-[11px] text-rose-800">
-            {breachSignals.length} domain(s) with KRI outside appetite and stalled remediation — fincrime
-            is the primary breach (KYC backlog 4,210 vs appetite &lt;1,000; alert closure 86% vs target
-            &gt;=95%).
+            {breachSignals.length} domain(s) with a KRI outside appetite and a stalled remediation step. Fraud &amp;
+            Financial Crime: {fincrimeOutside} measures outside appetite,{' '}
+            {fincrimeRed === 0 ? 'none beyond tolerance' : `${fincrimeRed} beyond tolerance`} (KYC refresh backlog{' '}
+            {ALIGNED_KYC_BACKLOG.value.toLocaleString('en-GB')} vs limit {ALIGNED_KYC_BACKLOG.limit.toLocaleString('en-GB')};
+            TM alerts closed within SLA {ALIGNED_TM_SLA.value}% vs limit {ALIGNED_TM_SLA.limit}%).
           </div>
         ) : null}
 

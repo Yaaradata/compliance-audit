@@ -796,8 +796,8 @@ export default function UKBankingControlTrace({ variant = 'v2' } = {}) {
           {/* Time travel */}
           <button onClick={toggleTimeTravel}
             className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md">
-            <span className={`h-1.5 w-1.5 rounded-full ${timeTravel.mode === "live" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
-            {timeTravel.mode === "live" ? "Live · now" : `As of ${timeTravel.asOfDate}`}
+            <span className={`h-1.5 w-1.5 rounded-full ${variant === "v8" ? "bg-slate-400" : timeTravel.mode === "live" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
+            {variant === "v8" ? "Position as at 5 Nov 2026" : timeTravel.mode === "live" ? "Live · now" : `As of ${timeTravel.asOfDate}`}
           </button>
 
           {/* Independence mode — Pass 7.1: SMF16 (Head of Compliance Monitoring) carries the 2LoD badge. */}

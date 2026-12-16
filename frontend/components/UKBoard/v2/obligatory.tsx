@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * UK Board v2 — Board member Obligatory · Level 0 and Accountability tabs.
+ * UK Board v2 — Board member Regulatory & conduct (zero-tolerance metrics) and Accountability tabs.
  * Obligatory: zero-appetite banner, the obligatory board measures with attestation,
  * reportable events, the restriction breach with its route bar, screening Level 2 rows and the
  * linkage gap, Consumer Duty outcomes, vulnerable customers, redress and enforcement themes.
@@ -34,6 +34,7 @@ import { useDrawer } from "./drawerContext";
 import { BarRows, Card, ChartCard, Chip, FlowPill, LineItem, StatRow, StatusPill, Table, useFigures, SectionSource } from "./present";
 import { useStore } from "./store";
 import { btn, focus, Pill } from "./ui";
+import { lineOf, personLabel, personShort } from "@/lib/ukboard/v2/riskProfile";
 import { Check, Clock, HelpCircle } from "lucide-react";
 import { CheckGrid, DataBarCell, EventRouteMatrix, MeasureVisual, ProgressPace, Sparkline, StatusPips } from "./visuals";
 
@@ -41,8 +42,6 @@ import { CheckGrid, DataBarCell, EventRouteMatrix, MeasureVisual, ProgressPace, 
 
 /** Plain labels for the restriction breach routes (RESTRICTION.byRoute lanes). */
 const ROUTE_LABEL: Record<string, string> = { product: "New savings pot", migration: "Group migration", manual: "Manual override at branch" };
-/** First month of the attestation record for owners added after the record began. */
-const RECORD_STARTS = "Record starts Oct 2026";
 /** Lines-of-defence labels for ISSUES_FOUND.by (internal audit is the third line and reports to the audit chair). */
 const LINE_LABEL: Record<string, string> = {
   "First line": "First line · business",
@@ -53,7 +52,7 @@ const LINE_LABEL: Record<string, string> = {
 
 const OBLIGATORY = () => MEASURES.filter((m) => m.tier === "obligatory").sort((a, b) => a.num - b.num);
 
-/* ══ Obligatory · Level 0 ═══════════════════════════════════════════════ */
+/* ══ Regulatory & conduct (zero tolerance) ═══════════════════════════════════════════════ */
 
 /** The four zero-appetite measures, each in its own form (§3), with attestation and risk owner. */
 function ZeroAppetiteCards() {
@@ -74,7 +73,7 @@ function ZeroAppetiteCards() {
             <MeasureVisual m={m} width={120} />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs text-slate-500">
-            <span>Risk owner: {m.owner}</span>
+            <span>Risk owner: {personLabel(m.owner)}</span>
             <AttestationButton measureId={m.id} />
           </div>
         </section>
@@ -104,16 +103,16 @@ function ReportableMatrix() {
           dispatch({ type: "SEND", draftId: r.caseDraftId! });
         }}
       >
-        Send case
+        Send to decider
       </button>
     ) : (
-      <span className="text-[11px] font-semibold text-slate-600">Case sent</span>
+      <span className="text-[11px] font-semibold text-slate-600">With decider</span>
     );
   };
   const gap = EVENTS.find((e) => e.awarenessGap);
   useFigures(["f:routes"]);
   return (
-    <Card title="Reportable events" right={<span className="text-xs text-slate-500">Decider decides; nothing is sent from here</span>}>
+    <Card title="Reportable events" right={<span className="text-xs text-slate-500">Cases go to the named decider; nothing goes to a regulator from this screen</span>}>
       <EventRouteMatrix
         action={sendCase}
         detail={(e) => (
@@ -146,8 +145,8 @@ function RestrictionBreach() {
     <Card title="Restriction breach" rail="red" right={<StatusPill status={m.status} />}>
       <StatRow label="Accounts tested" value={fmt.nOfM(r.tested, RESTRICTION.inScope)} comparator="in scope" onClick={(el) => open("restriction", el)} />
       <StatRow label="Customers affected" value={fmt.n(r.customers)} comparator={`${r.exited} previously exited`} />
-      <StatRow label="Openings not checked" value={fmt.n(r.untested)} comparator="partner channel" rail="red" />
-      <StatRow label="Clauses not supported" value={fmt.nOfM(r.clausesUnsupported, r.clauses)} comparator={`attestation ${FIG.dates.restrictionSignOff}`} />
+      <StatRow label="Openings not checked" value={fmt.n(r.untested)} comparator="partner channel · limit 0 after 30 days" rail="red" />
+      <StatRow label="Clauses not supported" value={fmt.nOfM(r.clausesUnsupported, r.clauses)} comparator={`target 0 · attestation due ${FIG.dates.restrictionSignOff}`} />
       <p className="pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Accounts in breach by route</p>
       <div data-chart="restriction-routes" className="pt-1">
         <BarRows max={Math.max(...RESTRICTION.byRoute.map((b) => b.accounts))} rows={[...RESTRICTION.byRoute].sort((a, b) => b.accounts - a.accounts).map((b) => ({ label: ROUTE_LABEL[b.lane] ?? b.route, value: b.accounts, display: fmt.n(b.accounts) }))} />
@@ -164,7 +163,7 @@ function Screening() {
     <Card title="Screening coverage" right={<StatusPill status={m.status} />}>
       <ExceptionTree m={m} />
       <StatRow label="Sanctions alerts" value="None" comparator={`${s.weeksNoAlerts} weeks · ${s.expectedPerWeek} a week expected`} />
-      <StatRow label="Attestation" value="Unconfirmed" comparator={`Risk owner: ${m.owner}`} />
+      <StatRow label="Attestation" value="Not confirmed" comparator={`Risk owner: ${personLabel(m.owner)}`} />
     </Card>
   );
 }
@@ -286,9 +285,10 @@ function OwnersWithEvidence() {
         rail: o.status === "red" ? "red" : o.status === "amber" ? "amber" : undefined,
         onClick: (el) => open(`owner:${o.role}`, el),
         cells: [
-          <b key="r" className="font-semibold text-slate-900">
-            {o.role}
-          </b>,
+          <span key="r" className="min-w-0">
+            <b className="block font-semibold text-slate-900">{o.role}</b>
+            <span className="block text-xs text-slate-500">{`${personShort(o.role)} · ${lineOf(o.role)}`}</span>
+          </span>,
           <b key="m" className="font-semibold">
             {o.measures.length}
           </b>,
@@ -317,6 +317,7 @@ const MARK: Record<SignOffMark, { cls: string; word: string }> = {
   late: { cls: "border border-[#B45309] bg-[#FEF3C7]", word: "Late" },
   missing: { cls: "border border-dashed border-slate-400 bg-white", word: "Missing" },
   early: { cls: "border border-[#B91C1C] bg-[#FEE2E2]", word: "Before data check" },
+  pending: { cls: "border border-dashed border-[#B45309] bg-white", word: "Pending (due 8 Nov)" },
 };
 
 function AttestationRecord() {
@@ -342,11 +343,7 @@ function AttestationRecord() {
           </div>
         ))}
       </div>
-      {newOwners.length ? (
-        <p className="mt-2 text-xs text-slate-500" title={newOwners.join(", ")}>
-          {`${newOwners.length} owners: ${RECORD_STARTS.charAt(0).toLowerCase()}${RECORD_STARTS.slice(1)}`}
-        </p>
-      ) : null}
+      {newOwners.length ? <p className="mt-2 text-xs text-slate-500">{`No record yet: ${newOwners.join(", ")}`}</p> : null}
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600">
         {(Object.keys(MARK) as SignOffMark[]).map((k) => (
           <span key={k} className="flex items-center gap-1.5">

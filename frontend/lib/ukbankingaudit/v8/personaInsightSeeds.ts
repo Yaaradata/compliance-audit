@@ -18,29 +18,29 @@ export const V6_PERSONA_INSIGHTS = [
   {
     id: "V6-CRO-LIQUIDITY-HEADROOM",
     type: "appetite_headroom",
-    title: "Liquidity remains compliant but internal headroom narrowed",
+    title: "LCR within appetite but headroom to the limit has narrowed",
     summary:
-      "October LCR is 148%, above the 100% regulatory minimum. The management buffer has narrowed for three consecutive reviews, so the next Board pack should distinguish regulatory compliance from internal appetite headroom.",
+      "LCR is 148% in November, down from 155% in June and lower in each month since. It remains above the 120% limit and the 100% regulatory minimum, so the metric is green; headroom to the limit has narrowed from 35 to 28 points. The next Board pack should distinguish regulatory compliance from internal appetite headroom.",
     derivation: "RULE",
     confidenceBand: "high",
-    confidenceBasis: "October LCR return compared with the internal management-buffer trend.",
+    confidenceBasis: "RAM-LQ-01 monthly LCR series (Jun–Nov 2026) compared with the 120% limit and the 100% regulatory minimum.",
     severity: "medium",
     modelId: "liquidity-headroom",
     modelVersion: "1.0.0",
     generatedAt: GENERATED_AT,
     methodology:
-      "Deterministic comparison of the latest LCR artefact with the regulatory floor and prior management-buffer observations.",
+      "Deterministic comparison of the latest LCR value with the appetite limit, the regulatory minimum and the prior five months.",
     personaRelevance: ["cro"],
     screenRelevance: ["aiInsights"],
     sourceRecordIds: [
       {
         type: "evidence",
         id: "EVID-LIQ-LCR-2026-06",
-        label: "October 2026 LCR regulatory return",
+        label: "Latest LCR regulatory return",
       },
     ],
     counterfactual:
-      "If the management buffer returns to its Q1 level, escalation remains unnecessary despite the unchanged regulatory floor.",
+      "If LCR stabilises at or above 148%, escalation remains unnecessary: it would stay well above the 120% limit and the 100% regulatory minimum.",
     inputsNotSeen: ["November wholesale funding execution", "Latest deposit concentration forecast"],
     humanActionStatus: "review_at_next_board",
     independenceLineage: {

@@ -81,7 +81,7 @@ describe("category drill", () => {
     assert.ok(nextPath);
     assert.equal(
       pathSummaryText(nextPath),
-      "Vendor patch for the perimeter security stack needs phased rollout across production. · Head of Information Security · 13 Nov 2026 · 2nd line accepted",
+      "Two quarterly reviews slipped during the vulnerability response. · Head of Information Security · 30 Nov 2026 · 2nd line pending",
     );
   });
 });

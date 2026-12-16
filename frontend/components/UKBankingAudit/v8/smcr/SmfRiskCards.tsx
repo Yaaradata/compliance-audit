@@ -53,14 +53,14 @@ export function MyRiskAppetiteCard({ rows, onOpenPath }: { rows: RamRow[]; onOpe
                   </button>
                 )}
                 <div className="text-[11px] text-slate-500">
-                  {row.valueText} vs tolerance {row.toleranceText}
+                  {row.position}
                 </div>
               </div>
               <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${chip.badge} ${chip.badgeText}`}>
                 {row.status}
               </span>
-              <span title={trend.label} aria-label={trend.label} className={`font-bold ${trend.className}`}>
-                {trend.arrow}
+              <span title={trend.label} className={`whitespace-nowrap text-[11px] font-bold ${trend.className}`}>
+                {row.move === "up" ? "▲" : row.move === "down" ? "▼" : "▬"} {row.trend === "flat" ? "no change" : row.trend}
               </span>
             </li>
           );

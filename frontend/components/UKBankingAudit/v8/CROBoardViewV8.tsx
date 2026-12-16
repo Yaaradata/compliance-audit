@@ -22,6 +22,7 @@ import { BoardRoleContext } from "./boardRoleContext";
 import { HorizonScanningPanel } from "./HorizonScanningPanel";
 import { FirmRiskPosturePanel } from "./cro/FirmRiskPosturePanel";
 import { PathToGreenDrawer, type PathTarget } from "./PathToGreenDrawer";
+import { FirmConfigPanel, FirmConfigSummary } from "./FirmConfigPanel";
 import { RedSpotlight } from "./cro/RedSpotlight";
 import { TopLineSummary } from "./cro/TopLineSummary";
 import { useRiskState } from "./useRiskStore";
@@ -37,6 +38,14 @@ type Props = {
   setActiveScreen?: (screen: string) => void;
 };
 
+type DetailTab = "spotlight" | "changed" | "standing";
+
+const DETAIL_TABS: { id: DetailTab; label: string }[] = [
+  { id: "spotlight", label: "Red Spotlight" },
+  { id: "changed", label: "What changed from last review" },
+  { id: "standing", label: "What has not changed" },
+];
+
 /** v6 CRO board — 9-domain mockup (Categories + inline drill + What Changed). */
 export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -47,11 +56,15 @@ export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
   const { data } = useRiskState();
   const period = data.config.currentPeriod;
   const [pathTarget, setPathTarget] = useState<PathTarget | null>(null);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [detailTab, setDetailTab] = useState<DetailTab>("spotlight");
   const appetiteStrip = buildRiskAppetiteStrip(period, data);
   const controlStrip = buildControlStrip(period, data);
   const incidentStrip = buildIncidentStrip(period, data);
   const glanceTrends = buildGlanceTrends(period, data);
   const spotlightRows = buildRedSpotlight(period, 100, data);
+  const changedRows = buildWhatChanged(period, data);
+  const standingRows = buildWhatHasNotChanged(period, data);
   const topAppetite = spotlightRows.find((row) => row.kind === "ram");
   const topMove = buildWhatMoved(period, data)[0];
 
@@ -85,13 +98,16 @@ export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
             {boardSubtitle(data)}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => router.push("/UKBankingAudit/v8/report")}
-          className="rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-        >
-          Generate CRO Report
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <FirmConfigSummary onOpen={() => setConfigOpen(true)} />
+          <button
+            type="button"
+            onClick={() => router.push("/UKBankingAudit/v8/report")}
+            className="rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            Generate CRO Report
+          </button>
+        </div>
       </div>
 
       <TopLineSummary tiles={buildTopLineTiles(period, data)} onOpen={openTopLineTile} />
@@ -102,6 +118,7 @@ export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
             banner={buildFirmBanner(period, data)}
             onOpenCategory={setExpandedId}
             onOpenAssurance={() => setActiveScreen?.("controlsIncidents")}
+            onOpenConfig={() => setConfigOpen(true)}
           />
           <RiskCategoriesPanel
             domains={RISK_DOMAINS_V4}
@@ -141,25 +158,53 @@ export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
         onOpenIncidents={() => setActiveScreen?.("controlsIncidents")}
       />
 
-      <RedSpotlight
-        rows={spotlightRows}
-        onShowAll={() => setActiveScreen?.("riskAppetite")}
-        onOpenPath={(row) =>
-          setPathTarget({
-            targetType: row.kind === "ram" ? "ram" : row.kind === "control" ? "control" : "incident",
-            targetId: row.id,
-            label: row.name,
-            owner: row.owner,
-          })
-        }
-      />
-
-      <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-2">
-        <WhatChangedFromLastReview items={buildWhatChanged(period, data)} onOpenEvidence={onOpenEvidence} onShowAll={() => setActiveScreen?.("controlsIncidents")} />
-        <WhatHasNotChanged rows={buildWhatHasNotChanged(period, data)} />
-      </div>
+      <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
+        <div role="tablist" aria-label="This month in detail" className="mb-3 flex flex-wrap items-center gap-1.5">
+          {DETAIL_TABS.map(({ id, label }) => {
+            const count = id === "spotlight" ? spotlightRows.length : id === "changed" ? changedRows.length : standingRows.length;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={detailTab === id}
+                onClick={() => setDetailTab(id)}
+                className={`rounded-md px-3 py-1.5 text-[13px] font-bold transition ${
+                  detailTab === id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                {label} <span className={detailTab === id ? "text-slate-300" : "text-slate-400"}>{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        {detailTab === "spotlight" ? (
+          <RedSpotlight
+            framed={false}
+            rows={spotlightRows}
+            onOpenPath={(row) =>
+              setPathTarget({
+                targetType: row.kind === "ram" ? "ram" : row.kind === "control" ? "control" : "incident",
+                targetId: row.id,
+                label: row.name,
+                owner: row.owner,
+              })
+            }
+          />
+        ) : null}
+        {detailTab === "changed" ? (
+          <WhatChangedFromLastReview
+            framed={false}
+            items={changedRows}
+            onOpenEvidence={onOpenEvidence}
+            onShowAll={() => setActiveScreen?.("controlsIncidents")}
+          />
+        ) : null}
+        {detailTab === "standing" ? <WhatHasNotChanged framed={false} rows={standingRows} /> : null}
+      </section>
 
       {pathTarget ? <PathToGreenDrawer target={pathTarget} onClose={() => setPathTarget(null)} /> : null}
+      {configOpen ? <FirmConfigPanel onClose={() => setConfigOpen(false)} /> : null}
     </div>
     </JurisdictionContext.Provider>
     </BoardRoleContext.Provider>

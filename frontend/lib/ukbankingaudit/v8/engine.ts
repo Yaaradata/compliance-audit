@@ -111,6 +111,13 @@ function ramReadings(categoryId: string, period: Period, data: EngineData): RamR
     });
 }
 
+/** One wording for a metric's position everywhere: "3 open · limit 0 · tolerance 2". */
+export function ramPosition(ram: RAM, value: number): string {
+  if (ram.zeroTolerance) return `${formatValue(value, ram.unit)} · zero tolerance`;
+  const bare = (n: number) => (ram.unit === "%" ? `${n.toLocaleString("en-GB")}%` : n.toLocaleString("en-GB"));
+  return `${formatValue(value, ram.unit)} · limit ${bare(ram.limit)} · tolerance ${bare(ram.tolerance)}`;
+}
+
 // ─── 2 and 3. Control effectiveness, with incident re-rating ─────────────────
 
 export type ControlStanding = {
@@ -123,8 +130,10 @@ export type ControlStanding = {
 
 /**
  * A control's standing at the end of a period: its latest test, unless a linked
- * incident marked it "failed", which holds it not effective from the incident date
- * until the next passing test. Null if it has never been tested or re-rated.
+ * incident shows it did not work. While that incident is open, a "failed" link holds
+ * it not effective and a "partial" link partially effective, whatever later tests say.
+ * Closing an incident records that the control was reviewed, so tests rule again.
+ * Null if it has never been tested or re-rated.
  */
 export function controlStanding(
   controlId: string,
@@ -142,20 +151,20 @@ export function controlStanding(
     return { result: latest.result, reason: latest.reason, date: latest.date, incidentId: null };
   }
 
-  const failures = data.links
-    .filter((link) => link.controlId === controlId && link.controlWorked === "failed")
+  const hits = data.links
+    .filter((link) => link.controlId === controlId && link.controlWorked !== "worked")
     .flatMap((link) => {
       const incident = data.incidents.find((i) => i.id === link.incidentId);
-      return incident && incident.date <= end ? [incident] : [];
+      return incident && incident.date <= end ? [{ incident, failed: link.controlWorked === "failed" }] : [];
     })
-    .sort((a, b) => b.date.localeCompare(a.date));
+    // Failed before partial, then the most recent incident first.
+    .sort((a, b) => Number(b.failed) - Number(a.failed) || b.incident.date.localeCompare(a.incident.date));
 
-  for (const incident of failures) {
-    const recovered = tests.some((test) => test.date > incident.date && test.result === "effective");
-    if (!recovered) {
+  for (const { incident, failed } of hits) {
+    if (incident.status === "open") {
       return {
-        result: "not_effective",
-        reason: `Failed in incident ${incident.id}: ${incident.title}`,
+        result: failed ? "not_effective" : "partially_effective",
+        reason: `${failed ? "Failed" : "Partly worked"} in incident ${incident.id}: ${incident.title}`,
         date: incident.date,
         incidentId: incident.id,
       };
@@ -270,10 +279,9 @@ export function computeCategoryRating(
   if (redRams.length > 0 || pct < redThreshold || sev1.length > 0) {
     const failed = controlsWithResult(categoryId, period, data, (r) => r === "not_effective");
     const parts = [
-      ...(redRams.length ? [`${pluralise(redRams.length, "RAM")} out of tolerance`] : []),
-      ...(failed.length ? [`${pluralise(failed.length, "critical control")} failed`] : []),
-      ...(pct < redThreshold ? [`critical controls ${pct}% effective`] : []),
-      ...(sev1.length ? [pluralise(sev1.length, "Sev-1 incident")] : []),
+      ...(redRams.length ? [`${pluralise(redRams.length, "metric")} beyond tolerance`] : []),
+      ...(pct < redThreshold ? [`critical controls ${pct}% effective, below ${redThreshold}%`] : []),
+      ...(sev1.length ? [`${pluralise(sev1.length, "open Sev-1 incident")}`] : []),
     ];
     return {
       colour: "red",
@@ -289,9 +297,9 @@ export function computeCategoryRating(
       ? controlsWithResult(categoryId, period, data, (r) => r !== "effective")
       : [];
     const parts = [
-      ...(amberRams.length ? [`${pluralise(amberRams.length, "RAM")} above limit`] : []),
-      ...(pct < amberThreshold ? [`critical controls ${pct}% effective`] : []),
-      ...(sev2.length ? [pluralise(sev2.length, "Sev-2 incident")] : []),
+      ...(amberRams.length ? [`${pluralise(amberRams.length, "metric")} above limit`] : []),
+      ...(pct < amberThreshold ? [`critical controls ${pct}% effective, below ${amberThreshold}%`] : []),
+      ...(sev2.length ? [`${pluralise(sev2.length, "open Sev-2 incident")}`] : []),
     ];
     const single = amberRams.length === 1 && parts.length === 1 ? amberRams[0] : null;
     return {
@@ -437,7 +445,7 @@ export function selectMaterialItems(
       id: reading.ram.id,
       name: reading.ram.name,
       categoryId: reading.ram.categoryId,
-      detail: `${formatValue(reading.value, reading.ram.unit)} vs tolerance ${formatValue(reading.ram.tolerance, reading.ram.unit)}`,
+      detail: ramPosition(reading.ram, reading.value),
       owner: reading.ram.owner,
       pathToGreen: pathFor("ram", reading.ram.id, data),
     }));

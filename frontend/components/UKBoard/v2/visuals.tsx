@@ -209,13 +209,14 @@ export function StatusCells() {
   const n = MEASURES.filter((m) => m.status !== "within").length;
   return (
     <span className="inline-flex items-center gap-3 whitespace-nowrap">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{`${MEASURES.length} appetite metrics`}</span>
       <span className="inline-flex gap-0.5" role="img" aria-label={order.map((s) => `${MEASURES.filter((m) => m.status === s).length} ${STATUS_WORD[s].toLowerCase()}`).join(", ")}>
         {sorted.map((m) => (
           <span key={m.id} title={`${m.name}: ${STATUS_WORD[m.status]}`} className={`block h-5 w-2.5 rounded-[2px] ${CELL[m.status]}`} />
         ))}
       </span>
       <span className="text-[13px] text-slate-600">
-        <b className="tabular-nums text-slate-900">{`${n} of ${MEASURES.length}`}</b> need attention
+        <b className="tabular-nums text-slate-900">{`${n} of ${MEASURES.length}`}</b> appetite metrics need attention
       </span>
     </span>
   );
@@ -286,12 +287,12 @@ const monthsOf = (d: string) => {
   return (year - 2026) * 12 + mi + (day - 1) / 30;
 };
 
-/** Dated future events on one line, Oct 2026 → Jul 2027, with today marked. */
+/** Dated events on one line, Sep 2026 → Jul 2027, with the as-at date (30 Sep 2026) marked; never the browser clock. */
 export function HorizonTimeline({ events, today }: { events: { date: string; label: string; tag?: string; kind?: "regulatory" | "board" }[]; today: string }) {
-  const start = monthsOf("1 Oct");
+  const start = monthsOf("1 Sep");
   const end = monthsOf("31 Jul 2027");
   const at = (d: string) => `${((monthsOf(d) - start) / (end - start)) * 100}%`;
-  const ticks = ["1 Oct", "1 Jan 2027", "1 Apr 2027", "1 Jul 2027"];
+  const ticks = ["1 Sep", "1 Jan 2027", "1 Apr 2027", "1 Jul 2027"];
   return (
     <div className="relative h-36 px-2" role="img" aria-label={events.map((e) => `${e.date}: ${e.label}`).join("; ")}>
       <div className="absolute inset-x-2 top-[68px] h-px bg-slate-300" />
@@ -302,7 +303,7 @@ export function HorizonTimeline({ events, today }: { events: { date: string; lab
       ))}
       <span className="absolute top-[56px] h-6 w-0.5 -translate-x-1/2" style={{ left: at(today), background: TIMELINE.today }} />
       <span className="absolute top-[90px] -translate-x-1/2 text-[11px] font-semibold" style={{ left: at(today), color: TIMELINE.today }}>
-        Today
+        As at {today}
       </span>
       {events.map((e, i) => (
         <div key={e.label} className={`absolute w-36 -translate-x-1/2 text-center ${i % 2 ? "top-[96px]" : "top-0"}`} style={{ left: at(e.date) }}>

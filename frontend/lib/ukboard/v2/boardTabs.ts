@@ -49,7 +49,7 @@ export interface Franchise {
 }
 
 const FRANCHISE_COPY: Record<ObjectiveId, Omit<Franchise, "id" | "verdict">> = {
-  O1: { name: "Mortgages", big: "£96m headroom", line: "88% of high-LTV appetite used · amber by Q2 2027", trend: "+1.5 pts vs Q2", trendWorse: false, pathDrafts: [], spark: SERIES["u-hltv"].map((p) => p.value) },
+  O1: { name: "Mortgages", big: "£96m headroom", line: "88% of high-LTV appetite used · amber by Q2 2027", trend: "+1.5 pts since Q2 2025", trendWorse: false, pathDrafts: [], spark: SERIES["u-hltv"].map((p) => p.value) },
   O2: { name: "Savings & new members", big: "2 of 3 limits broken", line: "Customers transacting before checks", trend: "members +31%, handlers +9%", trendWorse: true, pathDrafts: ["d-t25-choice", "d-t26-redecide", "d-t227-contain"], spark: CAPACITY.queueAge.map((p) => p.value) },
   O3: { name: "Funding & liquidity", big: "NSFR 117%", line: "Reaches amber 115% next quarter", trend: "−8 pts vs Q2", trendWorse: true, pathDrafts: ["d-t212-promo", "d-t24-owner"], spark: SERIES["u-lcr"].map((p) => p.value) },
   O4: { name: "Member protection", big: "2 figures", line: "Monitoring and sanctions coverage not yet confirmed", trend: "—", trendWorse: false, pathDrafts: ["d-t214-remed", "d-t215-sanctions"] },
@@ -82,7 +82,7 @@ export interface ChangeItem {
 
 export const CHANGES: ChangeItem[] = [
   { text: "Alert queue age 12 → 19 days (amber 14)", tag: "Savings", tone: "amber", drawer: "metric:u-capacity" },
-  { text: "Restriction breaches up 41 to 112", tag: "Savings", tone: "red", drawer: "metric:u-restriction" },
+  { text: "Restriction breaches up 41 to 112 vs the Aug run", tag: "Savings", tone: "red", drawer: "metric:u-restriction" },
   { text: "Stable funding (NSFR) down 8 points to 117%", tag: "Funding", tone: "amber", drawer: "metric:u-nsfr" },
   { text: "Liquidity (LCR) down 6 points to 162%", tag: "Funding", tone: "amber", drawer: "metric:u-lcr" },
   { text: "Monitoring coverage down 3.1 points to 94.0%", tag: "Member protection", tone: "grey", drawer: "metric:u-tm" },
@@ -123,10 +123,10 @@ export const indicatorWord = (m: MetricMeta) => (m.indicatorType === "leading" ?
 export const DECISION_HISTORY = [
   { date: "23 Oct 2026", forum: "Head of Compliance", decision: "Mortgage rate error reportable to the FCA", outcome: "Decided", tone: "green" as const, stance: "—" },
   { date: "22 Apr 2026", forum: "Board", decision: "Capital plan approved (CET1 limit 13.5%)", outcome: "Within: 16.8%", tone: "green" as const, stance: "Hold" },
-  { date: "14 Apr 2026", forum: "Risk Committee", decision: "Savings onboarding tension agreed", outcome: "Outside terms: 2 of 3 limits broken", tone: "red" as const, stance: "Hold" },
-  { date: "06 Apr 2026", forum: "Risk Committee", decision: "Temporary 25% high-LTV limit for 6 months", outcome: "Expired 06 Oct; register not updated", tone: "amber" as const, stance: "Loosen" },
+  { date: "14 Apr 2026", forum: "Risk Committee", decision: "Savings onboarding tension agreed, with 3 limits", outcome: "Agreed; 2 of 3 limits now broken, review 27 days overdue", tone: "red" as const, stance: "Hold", tensionId: "T2" },
   { date: "11 Mar 2026", forum: "Board", decision: "Wholesale funding ceiling approved (40%)", outcome: "Within: 34%", tone: "green" as const, stance: "Hold" },
-  { date: "11 Mar 2026", forum: "Risk Committee", decision: "High-LTV appetite thresholds approved", outcome: "Within; amber by Q2 2027", tone: "green" as const, stance: "Tighten" },
+  { date: "11 Mar 2026", forum: "Risk Committee", decision: "High-LTV appetite thresholds approved (limit 20%)", outcome: "Agreed tension; within, amber by Q2 2027", tone: "green" as const, stance: "Hold", tensionId: "T3" },
+  { date: "02 Mar 2026", forum: "Risk Committee", decision: "Temporary 25% high-LTV limit for 6 months", outcome: "Expired 2 Sep; 20% limit applies; register not updated", tone: "amber" as const, stance: "Loosen" },
 ];
 
 /* ── Owners (Accountability) ──────────────────────────────────────── */

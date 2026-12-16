@@ -1,5 +1,6 @@
 "use client";
 
+import { displayDate } from "@/lib/ukbankingaudit/v8/alignedFormat";
 import { ClaimLine } from "@/components/UKBankingAudit/v8/ClaimLine";
 import { formatConsequence } from "@/lib/ukbankingaudit/v8/precedentCorpus";
 import {
@@ -57,7 +58,7 @@ function ClaimRow({
           )}
         </div>
         <div>
-          <span className="font-semibold text-slate-700">As at:</span> {claim.asOfDate}
+          <span className="font-semibold text-slate-700">As at:</span> {displayDate(claim.asOfDate)}
         </div>
       </div>
 

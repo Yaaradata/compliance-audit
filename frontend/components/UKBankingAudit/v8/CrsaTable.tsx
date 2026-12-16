@@ -33,12 +33,13 @@ export function CrsaTable({ area, domainName }: Props) {
       <div className="mb-2 text-[11.5px] text-slate-400">
         Enterprise Risk Profile › {domainName} ›{" "}
         <span className="font-semibold text-slate-600">CRSA Control Status</span>
+        <span className="ml-1">· requirement attestation, not a risk appetite metric</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-slate-50 text-left">
-              {["Ref", "Control Objective", "Requirement", "Status"].map((h) => (
+              {["Ref", "Control Objective", "Requirement", "Attestation status (CRSA)"].map((h) => (
                 <th
                   key={h}
                   className="whitespace-nowrap border-b-2 border-slate-200 px-2.5 py-2 font-semibold text-slate-700"

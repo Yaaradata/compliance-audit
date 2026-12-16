@@ -3,6 +3,7 @@ import { buildControlStrip, formatDate } from "./boardView";
 import { controlSchedule } from "./categoryDrillView";
 import { categoryLabel } from "./config";
 import {
+  boardIncidents,
   computeControlEffectiveness,
   controlStanding,
   previousPeriod,
@@ -17,6 +18,12 @@ export type CategoryEffectiveness = {
   pct: number;
   prevPct: number | null;
   direction: "down" | "up" | "flat";
+  /** Critical controls by current result, and secondary controls in the category. */
+  effective: number;
+  partial: number;
+  notEffective: number;
+  critical: number;
+  secondary: number;
 };
 
 export type ControlMove = { controlId: string; categoryId: string; text: string };
@@ -51,10 +58,15 @@ export type IncidentRow = {
   impact: string;
   owner: string;
   status: string;
+  actionTaken: string;
   links: { controlId: string; controlName: string; worked: IncidentControlLink["controlWorked"] }[];
 };
 
 export type IncidentCounts = {
+  /** Open, or raised this period: the Board View definition. */
+  openOrRaisedSevOne: number;
+  openOrRaisedSevTwo: number;
+  /** Raised this period only. */
   sevOne: number;
   sevTwo: number;
   prevSevOne: number;
@@ -76,7 +88,15 @@ export function buildCategoryEffectiveness(
   return data.config.riskTaxonomy
     .map((node) => {
       const { pct, prevPct } = computeControlEffectiveness(node.id, period, data);
+      const inCategory = data.controls.filter((c) => c.categoryId === node.id);
+      const critical = inCategory.filter((c) => c.tier === "critical");
+      const results = critical.map((c) => controlStanding(c.id, period, data)?.result);
       return {
+        effective: results.filter((r) => r === "effective").length,
+        partial: results.filter((r) => r === "partially_effective").length,
+        notEffective: results.filter((r) => r === "not_effective").length,
+        critical: critical.length,
+        secondary: inCategory.length - critical.length,
         categoryId: node.id,
         label: categoryLabel(node.id, data.config),
         pct,
@@ -167,7 +187,10 @@ export function buildIncidentCounts(
   const previous = previousPeriod(period, data.config);
   const count = (level: number, at: Period) =>
     data.incidents.filter((i) => i.level === level && i.date.startsWith(at)).length;
+  const board = boardIncidents(period, data);
   return {
+    openOrRaisedSevOne: board.filter((i) => i.level === 1).length,
+    openOrRaisedSevTwo: board.filter((i) => i.level === 2).length,
     sevOne: count(1, period),
     sevTwo: count(2, period),
     prevSevOne: count(1, previous),
@@ -192,6 +215,7 @@ export function buildIncidentRows(data: EngineData = V8_ENGINE_DATA, showSevThre
       impact: incident.impact,
       owner: incident.owner,
       status: incident.status,
+      actionTaken: incident.actionTaken,
       links: data.links
         .filter((l) => l.incidentId === incident.id)
         .map((l) => ({

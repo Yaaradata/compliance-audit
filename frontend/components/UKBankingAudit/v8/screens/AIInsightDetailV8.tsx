@@ -1,5 +1,6 @@
 "use client";
 
+import { displayDate } from '@/lib/ukbankingaudit/v8/alignedFormat';
 import { EmptyState, StatusBadge } from "./_shared";
 import { ClaimLegend } from "@/components/UKBankingAudit/v8/ClaimLine";
 import {
@@ -84,7 +85,7 @@ export function AIInsightDetailV8({ insight, drillFromDrawer }: Props) {
           <KVRow k="Model" v={insight.modelId} />
           <KVRow k="Version" v={insight.modelVersion} />
           <KVRow k="Derivation" v={insight.derivation} />
-          <KVRow k="Generated" v={new Date(insight.generatedAt).toLocaleString("en-GB")} />
+          <KVRow k="Generated" v={displayDate(insight.generatedAt)} />
           {lineage ? (
             <KVRow
               k="Independence"

@@ -218,8 +218,8 @@ function reducer(state: State, a: Action): State {
 
 const Ctx = createContext<{ state: State; dispatch: (a: Action) => void } | null>(null);
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, () => initial("board"));
+export function StoreProvider({ children, persona = "board" }: { children: ReactNode; persona?: Persona }) {
+  const [state, dispatch] = useReducer(reducer, undefined, () => initial(persona));
   const value = useMemo(() => ({ state, dispatch }), [state]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

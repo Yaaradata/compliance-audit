@@ -34,7 +34,7 @@ function baseSignal(overrides: Partial<BoardSignal>): BoardSignal {
     accountability: {
       regime: "UK",
       smf: "SMF17",
-      holder: "D. Fairweather",
+      holder: "Priya Patel",
       prescribedResponsibility: "AML/CTF systems and controls (MLR 2017 reg 21 MLRO).",
     },
     alternativeExplanation: "Attestation filed against a different control reference",

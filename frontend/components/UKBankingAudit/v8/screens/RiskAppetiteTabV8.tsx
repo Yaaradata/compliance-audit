@@ -2,6 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { buildRiskAppetiteStrip, formatDate } from "@/lib/ukbankingaudit/v8/boardView";
+import { ownerLabel } from "@/lib/ukbankingaudit/v8/firmSetup";
+import { periodLabel, previousPeriod } from "@/lib/ukbankingaudit/v8/engine";
+
+/** The direction the number moved, apart from whether that is worse or better. */
+const MOVE: Record<"up" | "down" | "flat", string> = { up: "▲", down: "▼", flat: "▬" };
 import { buildRamRows, type RamRow, type RamTrend } from "@/lib/ukbankingaudit/v8/riskAppetiteView";
 import type { RatingColour } from "@/lib/ukbankingaudit/v8/types";
 import { PathToGreenDrawer, type PathTarget } from "../PathToGreenDrawer";
@@ -11,9 +16,9 @@ import { useRiskState } from "../useRiskStore";
 type StatusFilter = "all" | RatingColour;
 
 const TREND: Record<RamTrend, { arrow: string; className: string; label: string }> = {
-  worse: { arrow: "▲", className: "text-red-700", label: "Worse than last period" },
-  better: { arrow: "▼", className: "text-emerald-700", label: "Better than last period" },
-  flat: { arrow: "▬", className: "text-slate-500", label: "No change from last period" },
+  worse: { arrow: "▲", className: "text-red-700", label: "Worse" },
+  better: { arrow: "▼", className: "text-emerald-700", label: "Better" },
+  flat: { arrow: "▬", className: "text-slate-500", label: "No change" },
 };
 
 const SECOND_LINE_LABEL = { accepted: "accepted", challenged: "challenged", pending: "pending" };
@@ -79,6 +84,10 @@ export function RiskAppetiteTabV8() {
           {strip.total} metrics across your {data.config.riskTaxonomy.length} Level-1 risks: {strip.green} green ·{" "}
           {strip.amber} amber · {strip.red} red
         </p>
+        <p className="mt-0.5 text-xs font-semibold text-slate-500">
+          Position as at {formatDate(data.config.asOf)} · {periodLabel(data.config.currentPeriod)} values against{" "}
+          {periodLabel(previousPeriod(data.config.currentPeriod, data.config))}
+        </p>
       </div>
 
       {spotlight.length > 0 ? (
@@ -93,9 +102,12 @@ export function RiskAppetiteTabV8() {
                     <h3 className="text-[13px] font-bold leading-snug text-slate-900">{row.name}</h3>
                     <StatusChip status={row.status} />
                   </div>
-                  <p className="mt-1 text-sm font-semibold text-slate-800">
-                    {row.valueText} vs limit {row.limitText}
-                  </p>
+                  <p className="mt-1 text-sm font-semibold text-slate-800">{row.position}</p>
+                  {row.prevValueText ? (
+                    <p className="text-[11px] text-slate-600">
+                      Last month {row.prevValueText} · {MOVE[row.move]} {TREND[row.trend].label.toLowerCase()}
+                    </p>
+                  ) : null}
                   {row.path ? (
                     <dl className="mt-2 space-y-1 text-[11.5px] text-slate-700">
                       <div>
@@ -104,11 +116,16 @@ export function RiskAppetiteTabV8() {
                       </div>
                       <div>
                         <dt className="inline font-semibold">Owner: </dt>
-                        <dd className="inline">{row.path.owner}</dd>
+                        <dd className="inline">{ownerLabel(row.path.owner)}</dd>
                       </div>
                       <div>
                         <dt className="inline font-semibold">Path to green: </dt>
-                        <dd className="inline">{formatDate(row.path.targetDate)}</dd>
+                        <dd className="inline">
+                          {row.path.amberDate ? `amber by ${formatDate(row.path.amberDate)}, ` : ""}green by{" "}
+                          {formatDate(row.path.targetDate)}
+                          {row.path.originalTargetDate ? ` (was ${formatDate(row.path.originalTargetDate)}, delay accepted)` : ""}
+                          {row.overdue ? <span className="ml-1 rounded bg-red-600 px-1 text-[10px] font-bold text-white">Overdue</span> : null}
+                        </dd>
                       </div>
                       <div>
                         <dt className="inline font-semibold">2nd line: </dt>
@@ -240,6 +257,7 @@ export function RiskAppetiteTabV8() {
                 <th scope="col" className="py-2 pr-3">Metric</th>
                 <th scope="col" className="pr-3">Category</th>
                 <th scope="col" className="pr-3">Owner</th>
+                <th scope="col" className="pr-3 text-right">Last month</th>
                 <th scope="col" className="pr-3 text-right">Value</th>
                 <th scope="col" className="pr-3 text-right">Limit</th>
                 <th scope="col" className="pr-3 text-right">Tolerance</th>
@@ -269,14 +287,15 @@ export function RiskAppetiteTabV8() {
                       ) : null}
                     </td>
                     <td className="pr-3 text-slate-600">{row.categoryLabel}</td>
-                    <td className="pr-3 text-slate-600">{row.owner}</td>
+                    <td className="pr-3 text-slate-600">{ownerLabel(row.owner)}</td>
+                    <td className="pr-3 text-right text-slate-500">{row.prevValueText ?? "None"}</td>
                     <td className="pr-3 text-right font-semibold text-slate-900">{row.valueText}</td>
                     <td className="pr-3 text-right text-slate-600">{row.limitText}</td>
                     <td className="pr-3 text-right text-slate-600">{row.toleranceText}</td>
                     <td className="pr-3"><StatusChip status={row.status} /></td>
                     <td className="pr-3">
-                      <span title={trend.label} aria-label={trend.label} className={`font-bold ${trend.className}`}>
-                        {trend.arrow}
+                      <span title={trend.label} className={`whitespace-nowrap text-[11.5px] font-bold ${trend.className}`}>
+                        {MOVE[row.move]} {trend.label.toLowerCase()}
                       </span>
                     </td>
                     <td><Sparkline row={row} /></td>

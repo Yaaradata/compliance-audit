@@ -8,6 +8,8 @@ type Props = {
   items: ChangeRow[];
   onOpenEvidence?: (ref: string) => void;
   onShowAll?: () => void;
+  /** Off when shown inside the board's tabbed panel. */
+  framed?: boolean;
 };
 
 /** How a line was produced: solid dot for a rule, hollow dot for a model. */
@@ -27,10 +29,10 @@ function ProvenanceIcon({ derivation, basis }: { derivation: ChangeRow["derivati
 }
 
 /** Only what moved since the last review, most material first. */
-export function WhatChangedFromLastReview({ items, onOpenEvidence, onShowAll }: Props) {
+export function WhatChangedFromLastReview({ items, onOpenEvidence, onShowAll, framed = true }: Props) {
   return (
-    <section className="h-full rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
-      <h2 className="mb-3 text-base font-bold text-slate-900">What Changed from Last Review</h2>
+    <section className={framed ? "h-full rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm" : ""}>
+      {framed ? <h2 className="mb-3 text-base font-bold text-slate-900">What Changed from Last Review</h2> : null}
       {items.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">No material changes since the last review.</p>
       ) : (

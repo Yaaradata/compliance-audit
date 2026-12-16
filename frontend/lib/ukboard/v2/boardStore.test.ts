@@ -41,8 +41,8 @@ test("12 measures, one tier each; posture 4 / 2 / 4 / 1 / 1", () => {
   );
 });
 
-test("roll-up below the 12: 132 · 14 off track · 3 unconfirmed", () => {
-  assert.deepEqual(rollupTotals(), { below: 132, l2: 37, l3: 95, offTrack: 14, unconfirmed: 3, l3Red: 5 });
+test("roll-up below the 12 (key controls from the register): 82 · 18 off track · 3 unconfirmed", () => {
+  assert.deepEqual(rollupTotals(), { below: 82, l2: 38, l3: 44, offTrack: 18, unconfirmed: 3, l3Red: 7 });
 });
 
 test("top-risk bands are tighter than emerging-risk bands", () => {
@@ -60,18 +60,22 @@ test("attestation, routes, policies, status changes", () => {
   assert.deepEqual(attestationThisMonth(), { attested: 8, due: 3, unconfirmed: 1, total: 12 });
   assert.deepEqual(routesDecided(), { decided: 1, total: 7 });
   assert.equal(policiesTracked(), 41);
-  assert.equal(statusChanges().length, 4);
+  // vs 31 Aug: LCR heading for amber, security finding amber, notifications amber
+  assert.equal(statusChanges().length, 3);
   assert.equal(newMeasures()[0].id, "u-detect");
 });
 
 test("figures compute from the data", () => {
   assert.equal(mortgageHeadroomM(), 96);
   assert.equal(ftbHeadroomM(22), 176);
-  assert.equal(deltaText(measure("u-hltv").delta), "▲ 1.5 pts");
+  assert.equal(deltaText(measure("u-hltv").delta), "▲ 1.5 pts since Q2 2025");
+  assert.equal(deltaText(measure("u-restriction").delta), "▲ 41 vs Aug run");
+  assert.equal(deltaText(measure("u-cet1").delta), "▼ 0.2 pts vs Q2 2026");
   assert.equal(hltvSinceQ2_2025(), 1.5);
   assert.equal(consumerDuty().text, "2 of 4 outcomes amber · 9 of 12 measures in tolerance");
   assert.equal(BOARD_CALLS.length, 3);
   assert.equal(daysToCommittee(new Date(2026, 9, 28)), 48);
+  assert.equal(daysToCommittee(), 49);
 });
 
 test("owners from the measure table; roles only; no firm names", () => {

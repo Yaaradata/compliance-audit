@@ -8,10 +8,10 @@ import { RAG_STYLES } from "./ragTokens";
  * The mirror of "What Changed": what has stood still. Sorted by duration, longest
  * first, because the concern is how long a known position has been left untouched.
  */
-export function WhatHasNotChanged({ rows }: { rows: StandingRow[] }) {
+export function WhatHasNotChanged({ rows, framed = true }: { rows: StandingRow[]; framed?: boolean }) {
   return (
-    <section className="h-full rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
-      <h2 className="mb-3 text-base font-bold text-slate-900">What Has Not Changed</h2>
+    <section className={framed ? "h-full rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm" : ""}>
+      {framed ? <h2 className="mb-3 text-base font-bold text-slate-900">What Has Not Changed</h2> : null}
       {rows.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">
           No domain has held a non-green status for more than two cycles.

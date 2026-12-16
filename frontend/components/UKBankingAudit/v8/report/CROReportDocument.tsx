@@ -83,6 +83,8 @@ export const REPORT_CSS = `
 
 const CLASSIFICATION = "Confidential";
 const TOTAL_PAGES = 5;
+/** Most recent items per horizon group, so the page stays one A4 sheet. */
+const HORIZON_ROWS = 3;
 
 function Rag({ colour }: { colour: string }) {
   return <span className={`cr-rag ${colour}`}>{colour}</span>;
@@ -466,12 +468,17 @@ export function CROReportDocument({ report }: { report: CroReportView }) {
 
       <Sheet report={report} page={5}>
         <h2 className="cr-h1">4. Horizon scanning and emerging risks</h2>
+        <p className="cr-lead">
+          The {HORIZON_ROWS} most recent items in each group. The full list is on Horizon Scanning in the dashboard.
+        </p>
         <h3 className="cr-h2" style={{ marginTop: 0 }}>Regulatory</h3>
-        <HorizonTable rows={report.horizon.regulatory} />
+        <HorizonTable rows={report.horizon.regulatory.slice(0, HORIZON_ROWS)} />
         <h3 className="cr-h2">Industry events</h3>
-        <HorizonTable rows={report.horizon.industry} showRelevance />
+        <HorizonTable rows={report.horizon.industry.slice(0, HORIZON_ROWS)} showRelevance />
+        <h3 className="cr-h2">Competition</h3>
+        <HorizonTable rows={report.horizon.competition.slice(0, HORIZON_ROWS)} showRelevance />
         <h3 className="cr-h2">Emerging risks</h3>
-        <HorizonTable rows={report.horizon.emerging} />
+        <HorizonTable rows={report.horizon.emerging.slice(0, HORIZON_ROWS)} />
         <div className="cr-note">
           <strong>Basis of ratings.</strong> {report.ratingRule} Ratings are calculated by rule from risk appetite metrics,
           control test results and incidents. Identifiers in square brackets refer to the underlying records. Next review:{" "}

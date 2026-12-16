@@ -26,10 +26,10 @@ export const AGENTS: Agent[] = [
   {
     id: "appetite",
     name: "Appetite Watch",
-    does: "Checks 12 measures daily",
+    does: "Checks the 12 appetite metrics and their supporting metrics daily",
     status: "running",
-    quarterCount: "12 measures watched",
-    finding: "Stable funding reaches amber next quarter",
+    quarterCount: "12 appetite metrics and 38 supporting metrics watched",
+    finding: "Stable funding (NSFR, a supporting metric under LCR) reaches amber next quarter",
     accountable: "Chief Risk Officer",
     autonomy: "propose",
     draftIds: [],
@@ -116,19 +116,19 @@ export const AGENTS: Agent[] = [
 /** Board member view: what the agents saved (boardMemberData seed, see TIEOUT.md). */
 export const AGENT_VALUE: { label: string; value: string; against: string }[] = [
   { label: "Board pack preparation", value: "9 hours", against: "was 41 hours" },
-  { label: "Found before people did", value: "3", against: "issues this quarter" },
+  { label: "Found before people did", value: "3", against: "issues since 1 Oct" },
   { label: "Data to flag", value: "1 day", against: "median" },
   { label: "Actions without approval", value: "0", against: "every action signed off" },
 ];
 
-/** Board member view: what the agents found this quarter, with impact and where it sits now. */
+/** What the agents found since 1 Oct 2026 (Q4 to date), with impact and where it sits now. Every finding is dated. */
 export const FINDINGS: { agentId: string; finding: string; impact: string; flagged: string; status: string; tone: "red" | "amber" | "green" | "grey"; drawer: string }[] = [
   { agentId: "pack", finding: "Qualifying item removed from the pack", impact: "Amber for 3 quarters, no reason", flagged: "15 Oct", status: "With CRO", tone: "amber", drawer: "removed" },
   { agentId: "tuning", finding: "97 of 112 breaches via the savings pot", impact: "Block does not cover the pot", flagged: "25 Oct", status: "With Head of Financial Crime", tone: "red", drawer: "restriction" },
   { agentId: "clock", finding: "Restriction breach may be reportable", impact: "FCA and PRA routes opened", flagged: "26 Oct", status: "With Head of Compliance", tone: "red", drawer: "event:e-r03" },
   { agentId: "capacity", finding: "Campaign in 6 weeks, no resourcing decision", impact: "Queue 19 days vs amber 14", flagged: "24 Oct", status: "Paper with CRO", tone: "amber", drawer: "decision:1" },
-  { agentId: "appetite", finding: "Stable funding reaches amber next quarter", impact: "NSFR 117% vs amber 115%", flagged: "27 Oct", status: "Watching", tone: "amber", drawer: "metric:u-lcr" },
-  { agentId: "signals", finding: "63 complaints mention 'account frozen'", impact: "After the restriction block", flagged: "this quarter", status: "With Chief Customer Officer", tone: "amber", drawer: "metric:u-restriction" },
+  { agentId: "appetite", finding: "Stable funding (NSFR, under LCR) reaches amber next quarter", impact: "NSFR 117% vs amber 115%", flagged: "27 Oct", status: "Watching", tone: "amber", drawer: "metric:u-lcr" },
+  { agentId: "signals", finding: "63 complaints mention 'account frozen'", impact: "After the restriction block", flagged: "21 Oct", status: "With Chief Customer Officer", tone: "amber", drawer: "metric:u-restriction" },
 ];
 
 /** Approval queue: existing AI drafts, with board-level copy (title ≤ 8 words, reason ≤ 12 words). */
@@ -185,3 +185,7 @@ const WEEK_START = new Date("26 Oct 2026");
 const WEEK_END = new Date("2 Nov 2026");
 export const checksThisWeek = () => ACTIVITY.filter((x) => x.type === "CHECK" && new Date(x.date) >= WEEK_START && new Date(x.date) < WEEK_END).length;
 export const agentName = (id: string) => AGENTS.find((a) => a.id === id)?.name ?? id;
+/** The person accountable for an agent's drafts (agents never own an action). */
+export const agentOwner = (id: string) => AGENTS.find((a) => a.id === id)?.accountable ?? "Chief Risk Officer";
+/** Findings flagged in the quarter to date (from 1 Oct 2026). */
+export const findingsThisQuarter = () => FINDINGS.filter((f) => new Date(`${f.flagged} 2026`) >= new Date("1 Oct 2026")).length;

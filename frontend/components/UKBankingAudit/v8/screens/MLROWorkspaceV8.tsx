@@ -31,7 +31,7 @@ import { FraudLossPanel } from '@/components/UKBankingAudit/v8/mlro/FraudLossPan
 import { LensToggle } from '@/components/UKBankingAudit/v8/LensToggle';
 
 const MLRO_WALKTHROUGH_LINE =
-  'How to read this: alert backlog rising → capacity stress is the why → AML.01.05.02 evidence completeness degrading is the consequence on the CRSA.';
+  'How to read this: alert backlog rising (6.4% above SLA, amber on the risk appetite) → capacity stress is the why → AML.01.05.02 evidence completeness degrading is the consequence on the CRSA. Its RED is the CRSA requirement attestation status, not a risk appetite metric.';
 
 /**
  * v8 Financial Crime Workspace — Operational Dashboard (assurance / exposure lenses).

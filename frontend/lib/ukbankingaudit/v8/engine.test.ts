@@ -136,15 +136,24 @@ describe("incident re-rating", () => {
     assert.equal(seeded?.incidentId, null);
   });
 
-  it("clears the re-rating at the next passing test", () => {
+  it("holds the control down while the incident is open, whatever later tests say", () => {
+    const data = withLink(failedOnConduct);
+    const passed = data.controlTests.some((t) => t.controlId === "CD-C003" && t.date > "2026-11-04" && t.result === "effective");
+    assert.equal(passed, false);
+    assert.equal(controlStanding("CD-C003", NOV, data)?.result, "not_effective");
+  });
+
+  it("lets tests rule again once the incident is closed", () => {
     const data = withLink({ incidentId: "INC-2026-036", controlId: "OR-C003", controlWorked: "failed" });
-    assert.equal(controlStanding("OR-C003", OCT, data)?.result, "not_effective");
+    assert.equal(controlStanding("OR-C003", OCT, data)?.result, "effective");
     assert.equal(controlStanding("OR-C003", NOV, data)?.result, "effective");
   });
 
-  it("ignores links marked worked or partial", () => {
-    assert.equal(controlStanding("OR-C003", OCT)?.result, "effective");
-    assert.equal(controlStanding("CY-C004", NOV)?.result, "effective");
+  it("holds a partial link at partially effective while open, and ignores worked links", () => {
+    assert.equal(controlStanding("CY-C004", NOV)?.result, "partially_effective");
+    assert.equal(controlStanding("CY-C004", NOV)?.incidentId, "INC-2026-038");
+    assert.equal(controlStanding("CY-C006", NOV)?.result, "effective");
+    assert.equal(controlStanding("OR-C003", NOV)?.result, "effective");
   });
 
   it("moves the control %, category colour and firm posture together", () => {
@@ -170,14 +179,14 @@ describe("computeCategoryRating", () => {
   it("explains red in one sentence", () => {
     assert.equal(
       computeCategoryRating("cyber", NOV).why,
-      "Red because 2 RAMs out of tolerance · 1 critical control failed · 1 Sev-1 incident",
+      "Red because 2 metrics beyond tolerance · critical controls 80% effective, below 85% · 1 open Sev-1 incident",
     );
   });
 
   it("explains amber with several drivers and with a single metric", () => {
     assert.equal(
       computeCategoryRating("fincrime", NOV).why,
-      "Amber because 5 RAMs above limit · critical controls 85% effective · 1 Sev-2 incident",
+      "Amber because 5 metrics above limit · critical controls 85% effective, below 95% · 1 open Sev-2 incident",
     );
     assert.equal(computeCategoryRating("credit", OCT).why, "Amber: Portfolio delinquency 2.6% vs limit 2.5%");
   });
@@ -200,6 +209,7 @@ describe("computeCategoryRating", () => {
       level: 1,
       categoryId: "market",
       impact: "None",
+      actionTaken: "None",
       owner: "Owner",
       status: "open",
     };
@@ -222,7 +232,13 @@ describe("computeCategoryRating", () => {
       { incidentId: "INC-2026-040", controlId: "AML-C005", controlWorked: "failed" },
       onlyControls,
     );
-    const withIncident = { ...lowered, incidents: V8_ENGINE_DATA.incidents.filter((i) => i.level === 3 || i.id === "INC-2026-040").map((i) => ({ ...i, status: "closed" as const })) };
+    // Open, so it holds the control down, but at Sev-3 so it adds nothing to the rating itself.
+    const withIncident = {
+      ...lowered,
+      incidents: V8_ENGINE_DATA.incidents
+        .filter((i) => i.id === "INC-2026-040")
+        .map((i) => ({ ...i, level: 3 as const, severity: "Sev3" })),
+    };
     assert.equal(computeControlEffectiveness("fincrime", NOV, withIncident).pct, 80);
     assert.equal(computeCategoryRating("fincrime", NOV, withIncident).colour, "red");
   });
@@ -348,7 +364,7 @@ describe("selectMaterialItems", () => {
   it("carries a path to green where one exists, and a readable detail", () => {
     const [first] = selectMaterialItems(NOV);
     assert.equal(first.pathToGreen?.id, "PTG-RAM-CY-01");
-    assert.equal(first.detail, "3 open vs tolerance 2 open");
+    assert.equal(first.detail, "3 open · limit 0 · tolerance 2");
     const move = selectMaterialItems(NOV, 20).find((item) => item.kind === "ratingMove");
     assert.equal(move?.pathToGreen, null);
     assert.equal(move?.detail, "Oct: AMBER → Nov: GREEN");
