@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -78,14 +78,18 @@ export function ObligationCoverageScreen({
   const [selectedId, setSelectedId] = useState<string | null>(obligationIdParam);
   const [instrumentScope, setInstrumentScope] = useState<string | null>(instrumentParam);
 
-  useEffect(() => {
-    if (!obligationIdParam) return;
-    setSelectedId(obligationIdParam);
-  }, [obligationIdParam]);
+  // Follow the URL params when they change (adjusted during render, not in an effect).
+  const [prevObligationIdParam, setPrevObligationIdParam] = useState(obligationIdParam);
+  if (obligationIdParam !== prevObligationIdParam) {
+    setPrevObligationIdParam(obligationIdParam);
+    if (obligationIdParam) setSelectedId(obligationIdParam);
+  }
 
-  useEffect(() => {
+  const [prevInstrumentParam, setPrevInstrumentParam] = useState(instrumentParam);
+  if (instrumentParam !== prevInstrumentParam) {
+    setPrevInstrumentParam(instrumentParam);
     setInstrumentScope(instrumentParam);
-  }, [instrumentParam]);
+  }
 
   const filteredRows = useMemo(() => {
     let rows = allRows;

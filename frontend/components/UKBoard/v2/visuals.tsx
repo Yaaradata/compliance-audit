@@ -48,7 +48,7 @@ export function BulletBar({ value, amber, limit, scale, lowerIsWorse, marker, di
   const band = lowerIsWorse ? [x(limit), x(amber)] : [x(amber), x(limit)];
   const beyond = lowerIsWorse ? [0, x(limit)] : [x(limit), width];
   return (
-    <span className="inline-flex items-center gap-2.5">
+    <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <svg width={width} height={12} viewBox={`0 0 ${width} 12`} role="img" aria-label={label} className="shrink-0">
         <rect x={0} y={2} width={width} height={8} fill={TRACK} />
         <rect x={band[0]} y={2} width={band[1] - band[0]} height={8} fill={BAND} />
@@ -77,7 +77,7 @@ const PIP: Record<PipStatus, string> = {
 /** A small count against a small limit: one pip per unit up to the limit, filled pips dark. */
 export function PipRow({ value, limit, display, label }: { value: number; limit: number; display: string; label: string }) {
   return (
-    <span className="inline-flex items-center gap-2.5" role="img" aria-label={label}>
+    <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1" role="img" aria-label={label}>
       <span className="inline-flex items-center gap-1">
         {Array.from({ length: limit }, (_, i) => (
           <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < value ? "bg-[#1E40AF]" : "border border-slate-400 bg-white"}`} />
@@ -92,7 +92,7 @@ export function PipRow({ value, limit, display, label }: { value: number; limit:
 /** n of m outcomes or routes, each pip coloured by its own status. */
 export function StatusPips({ items, display }: { items: { label: string; status: PipStatus }[]; display: string }) {
   return (
-    <span className="inline-flex items-center gap-2.5">
+    <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <span className="inline-flex items-center gap-1" role="img" aria-label={display}>
         {items.map((p, i) => (
           <span key={i} title={p.label} className={`h-2.5 w-2.5 rounded-full ${PIP[p.status]}`} />
@@ -117,7 +117,7 @@ export function ZeroCounter({ display, size = "md" }: { display: string; size?: 
 
 export function Unconfirmed({ width = 168 }: { width?: number }) {
   return (
-    <span className="inline-flex items-center gap-2.5">
+    <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <span className="block h-3 shrink-0 rounded-sm border border-dashed border-slate-400" style={{ width }} aria-hidden />
       <span className="text-xs leading-tight text-slate-500">Awaiting owner confirmation</span>
     </span>
@@ -208,8 +208,8 @@ export function StatusCells() {
   const sorted = [...MEASURES].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const n = MEASURES.filter((m) => m.status !== "within").length;
   return (
-    <span className="inline-flex items-center gap-3 whitespace-nowrap">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{`${MEASURES.length} appetite metrics`}</span>
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-slate-400">{`${MEASURES.length} appetite metrics`}</span>
       <span className="inline-flex gap-0.5" role="img" aria-label={order.map((s) => `${MEASURES.filter((m) => m.status === s).length} ${STATUS_WORD[s].toLowerCase()}`).join(", ")}>
         {sorted.map((m) => (
           <span key={m.id} title={`${m.name}: ${STATUS_WORD[m.status]}`} className={`block h-5 w-2.5 rounded-[2px] ${CELL[m.status]}`} />
@@ -337,7 +337,8 @@ export function RouteMatrix({ rows, cols, compact }: { rows: { key: string; even
   const grid = "grid items-center gap-3";
   const tpl = { gridTemplateColumns: `minmax(160px,1.6fr) repeat(${cols.length}, minmax(72px,1fr))` };
   return (
-    <div className="text-[13px]" data-chart="route-matrix">
+    <div className="overflow-x-auto text-[13px] [contain:inline-size]" data-chart="route-matrix">
+      <div style={{ minWidth: 160 + cols.length * 84 + 24 }}>
       <div className={`${grid} min-h-7 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500`} style={tpl}>
         <span>Event</span>
         {cols.map((c) => (
@@ -369,6 +370,7 @@ export function RouteMatrix({ rows, cols, compact }: { rows: { key: string; even
         </div>
       ))}
       {compact ? null : <p className="border-t border-slate-100 pt-1.5 text-xs text-slate-500">● decided · ◐ pending, clock shown · — no route</p>}
+      </div>
     </div>
   );
 }

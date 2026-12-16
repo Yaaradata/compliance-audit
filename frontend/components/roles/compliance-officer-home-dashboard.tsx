@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { NewAssessmentCycleModal } from "@/components/assessments/new-assessment-cycle-modal";
 import {
   ComplianceOverviewPanel,
@@ -36,11 +36,10 @@ export function ComplianceOfficerHomeDashboard({
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isNewCycleOpen, setIsNewCycleOpen] = useState(false);
 
-  useEffect(() => {
-    if (visualCycleId && !insights.some((i) => i.cycle.id === visualCycleId)) {
-      setVisualCycleId(null);
-    }
-  }, [insights, visualCycleId]);
+  // Drop the highlighted cycle if it is no longer in the list (adjusted during render, not in an effect).
+  if (visualCycleId && !insights.some((i) => i.cycle.id === visualCycleId)) {
+    setVisualCycleId(null);
+  }
 
   const sortedInsights = useMemo(
     () =>
@@ -128,11 +127,19 @@ export function ComplianceOfficerHomeDashboard({
     return map;
   }, [calendarDeadlines]);
 
-  useEffect(() => {
-    if (!isCalendarOpen || !activeCycleId) return;
-    const hit = calendarDeadlines.find((x) => x.cycleId === activeCycleId);
-    if (hit?.date) setCalendarMonth(monthStart(hit.date));
-  }, [activeCycleId, isCalendarOpen, calendarDeadlines]);
+  /** Jump the calendar to the active cycle's deadline month (adjusted during render, not in an effect). */
+  const [prevCalendarSync, setPrevCalendarSync] = useState({ activeCycleId, isCalendarOpen, calendarDeadlines });
+  if (
+    prevCalendarSync.activeCycleId !== activeCycleId ||
+    prevCalendarSync.isCalendarOpen !== isCalendarOpen ||
+    prevCalendarSync.calendarDeadlines !== calendarDeadlines
+  ) {
+    setPrevCalendarSync({ activeCycleId, isCalendarOpen, calendarDeadlines });
+    if (isCalendarOpen && activeCycleId) {
+      const hit = calendarDeadlines.find((x) => x.cycleId === activeCycleId);
+      if (hit?.date) setCalendarMonth(monthStart(hit.date));
+    }
+  }
 
   const complianceOverview = useMemo(() => {
     const sourceInsights = visualCycleId

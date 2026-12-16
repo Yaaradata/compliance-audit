@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { FastTagAiLogo } from "@/app/Indian_Process_Audit/_shared/FastTagAiLogo";
 import { DrillOpsKpiGrid } from './fastTagDrillOpsKpi';
 import { issuesTheme } from './fastTagDrilldownTheme';
@@ -256,11 +256,14 @@ export default function FastagIssuesDrilldown({ onBack = () => {} }) {
   const [q5Band, setQ5Band] = useState("low");
   const snap = useMemo(() => buildIssuesPeriodSnapshot(period), [period]);
 
-  useEffect(() => {
+  // Reset the per-question filters when the period changes (adjusted during render, not in an effect).
+  const [prevPeriod, setPrevPeriod] = useState(period);
+  if (period !== prevPeriod) {
+    setPrevPeriod(period);
     setQ3View("customers");
     setQ4Filter("all");
     setQ5Band("low");
-  }, [period]);
+  }
 
   return (
     <div className="dd-root">

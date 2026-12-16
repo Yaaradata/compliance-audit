@@ -1,4 +1,5 @@
-﻿// @ts-nocheck
+﻿// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- untyped mock-data dashboard (~170 TS errors without it); typing it is a separate task
+// @ts-nocheck
 "use client";
 
 import React, { useState, useMemo, Fragment } from "react";
@@ -163,7 +164,7 @@ function buildData(){
 
 /* ══════════════ MAIN ══════════════ */
 export default function ChangeManagement(){
-  const {changes,incidentGroups,standalone}=useMemo(buildData,[]);
+  const {changes,incidentGroups,standalone}=useMemo(()=>buildData(),[]);
   const [tab,setTab]=useState("overview");
   const [sel,setSel]=useState(null);
   const [q,setQ]=useState("");

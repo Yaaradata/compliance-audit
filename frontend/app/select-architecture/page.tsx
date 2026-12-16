@@ -118,14 +118,18 @@ function SelectArchitectureInner() {
     [schemaName]
   );
 
-  useEffect(() => {
-    if (schemaName == null) return;
-    setSelectedArch((prev) => {
-      if (!prev) return prev;
-      const fresh = getArchitecture(prev.id, schemaName);
-      return fresh ?? prev;
-    });
-  }, [schemaName]);
+  /** Re-resolve the selected architecture from the catalog when the cycle schema changes. */
+  const [prevSchemaName, setPrevSchemaName] = useState(schemaName);
+  if (prevSchemaName !== schemaName) {
+    setPrevSchemaName(schemaName);
+    if (schemaName != null) {
+      setSelectedArch((prev) => {
+        if (!prev) return prev;
+        const fresh = getArchitecture(prev.id, schemaName);
+        return fresh ?? prev;
+      });
+    }
+  }
 
   useEffect(() => {
     if (!user) router.replace("/login");
@@ -134,6 +138,7 @@ function SelectArchitectureInner() {
 
   useEffect(() => {
     if (!cycleId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     setSchemaName(null);
     api
       .get<{ schema_name?: CycleSchemaName | string | null }>(`/assessments/${cycleId}`)
@@ -150,6 +155,7 @@ function SelectArchitectureInner() {
    */
   useEffect(() => {
     if (!cycleId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setCatalogCounts(null);
       setCatalogStatus("idle");
       return;

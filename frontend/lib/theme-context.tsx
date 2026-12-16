@@ -31,6 +31,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the stored/system theme on the client after mount to avoid hydration mismatch
     setThemeState(getInitialTheme());
     setMounted(true);
   }, []);

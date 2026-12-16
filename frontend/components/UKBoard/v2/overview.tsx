@@ -291,8 +291,8 @@ function TellRegulator() {
               <span className="whitespace-nowrap text-xs text-slate-600" aria-label={rs.map((r) => `${r.name}: ${r.status}`).join("; ")}>
                 {rs.map((r) => `${ROUTE_LABEL.find(([re]) => re.test(r.name))?.[1] ?? r.name} ${r.status === "decided" ? "●" : "◐"}`).join("  ")}
               </span>
-              <b className="whitespace-nowrap text-xs font-semibold tabular-nums text-slate-900">{`${rs.length - decided} of ${rs.length} routes undecided`}</b>
-              <span className="whitespace-nowrap text-xs text-slate-500">{e.decider}</span>
+              <b className="text-xs font-semibold tabular-nums text-slate-900">{`${rs.length - decided} of ${rs.length} routes undecided`}</b>
+              <span className="hidden whitespace-nowrap text-xs text-slate-500 sm:inline">{e.decider}</span>
             </span>
           </button>
         );

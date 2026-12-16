@@ -41,7 +41,7 @@ export const V6_PERSONA_INSIGHTS = [
     ],
     counterfactual:
       "If the management buffer returns to its Q1 level, escalation remains unnecessary despite the unchanged regulatory floor.",
-    inputsNotSeen: ["July wholesale funding execution", "Latest deposit concentration forecast"],
+    inputsNotSeen: ["July wholesale funding execution", "Latest deposit concentration projection"],
     humanActionStatus: "review_at_next_board",
     independenceLineage: {
       inputsFromLOD1: true,

@@ -119,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (token && cachedUser) {
       const archId = loadArchitectureId();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restores the cached session from localStorage after mount, then revalidates via the API
       setState({ user: cachedUser, tenant: null, selectedArchitectureId: archId, activeCycleId: cycleId, activeCycleMeta: loadActiveCycleMeta() });
       api.get<{ id: string; email: string; name: string; role: UserRole | null; tenant_id: string | null }>("/auth/me")
         .then(async (u) => {
@@ -296,6 +297,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!state.activeCycleId || !state.user) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resolves the cycle role via the API; resets when there is no cycle/user
       setEffectiveCycleRole(undefined);
       lastResolvedCycleRef.current = null;
       return;

@@ -39,6 +39,7 @@ export default function AuditCard({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- client-only mount flag; the coverage bar animates from 0 after hydration
     setMounted(true);
   }, []);
 

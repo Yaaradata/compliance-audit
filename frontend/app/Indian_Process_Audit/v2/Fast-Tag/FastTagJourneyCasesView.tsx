@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowLeft, Table2 } from 'lucide-react';
 import { CasesView } from '@/components/Indian_Process_Audit/ProcessAuditDashboard';
 import type { AuditControl } from '@/lib/Indian_Process_Audit/types';
@@ -75,9 +75,13 @@ export default function FastTagJourneyCasesView({
     setStageFilter(null);
   };
 
-  useEffect(() => {
+  // Hide the table whenever the filter changes (adjusted during render, not in an effect).
+  const filterKey = JSON.stringify([regionCode, stageFilter, viewAllIndia, viewAllInRegion]);
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (filterKey !== prevFilterKey) {
+    setPrevFilterKey(filterKey);
     setShowTable(false);
-  }, [regionCode, stageFilter, viewAllIndia, viewAllInRegion]);
+  }
 
   const regionOptions = useMemo(() => getFastTagRegionOptions(cases), [cases]);
 

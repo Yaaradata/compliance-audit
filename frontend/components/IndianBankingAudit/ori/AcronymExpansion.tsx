@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useMemo, useState } from 'react';
 import type { ScreenCode } from '../AppShell';
 
 type AcronymExpansionContextValue = {
@@ -10,6 +10,19 @@ type AcronymExpansionContextValue = {
 
 const AcronymExpansionContext = createContext<AcronymExpansionContextValue | null>(null);
 
+function createExpansionTracker(): AcronymExpansionContextValue {
+  let firstId: string | null = null;
+  return {
+    claimFirstExpansion: (key: string) => {
+      if (firstId === null) {
+        firstId = key;
+        return true;
+      }
+      return firstId === key;
+    },
+  };
+}
+
 /** Resets first-use acronym expansion when the active screen changes (PASS 6.6). */
 export function AcronymExpansionProvider({
   screenKey,
@@ -18,19 +31,10 @@ export function AcronymExpansionProvider({
   screenKey: ScreenCode | string;
   children: React.ReactNode;
 }) {
-  const firstIdRef = useRef<string | null>(null);
-
+  // A fresh claim tracker per screen: the first acronym claimed after a screen change expands.
   const value = useMemo(() => {
-    firstIdRef.current = null;
-    return {
-      claimFirstExpansion: (key: string) => {
-        if (firstIdRef.current === null) {
-          firstIdRef.current = key;
-          return true;
-        }
-        return firstIdRef.current === key;
-      },
-    };
+    void screenKey;
+    return createExpansionTracker();
   }, [screenKey]);
 
   return <AcronymExpansionContext.Provider value={value}>{children}</AcronymExpansionContext.Provider>;
@@ -54,13 +58,9 @@ export function AcronymLabel({
   className?: string;
 }) {
   const ctx = useAcronymExpansion();
-  const displayRef = useRef<{ expand: boolean } | null>(null);
+  // Claimed once on mount; stable across re-renders.
+  const [first] = useState(() => (ctx ? ctx.claimFirstExpansion(id) : false));
 
-  if (displayRef.current === null) {
-    displayRef.current = { expand: ctx ? ctx.claimFirstExpansion(id) : false };
-  }
-
-  const first = displayRef.current.expand;
   const label = first ? expanded : short;
   const title = tooltip ?? (first ? undefined : expanded);
 

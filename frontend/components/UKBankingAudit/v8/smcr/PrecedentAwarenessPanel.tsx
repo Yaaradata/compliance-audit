@@ -128,7 +128,7 @@ export function PrecedentAwarenessPanel({ smf, trail, onAcknowledge, onOpenEvide
 
   return (
     <section className="rounded-xl border border-indigo-200 bg-indigo-50/30 p-5 shadow-sm">
-      <div className="mb-3 flex items-start justify-between gap-4">
+      <div className="mb-3 flex flex-col items-start justify-between gap-3 sm:flex-row sm:gap-4">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">Enforcement read-across</h3>
           <p className="mt-0.5 text-[11px] text-slate-600">
@@ -136,7 +136,7 @@ export function PrecedentAwarenessPanel({ smf, trail, onAcknowledge, onOpenEvide
             reach a control or requirement you own · read across {cutoffLabel}.
           </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
           {unacked.length > 0 ? (
             <span className="rounded border border-indigo-200 bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
               {unacked.length} outstanding · {ackedCount === 0 ? "none recorded" : `${ackedCount} recorded`}

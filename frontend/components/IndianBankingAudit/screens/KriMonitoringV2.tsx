@@ -13,6 +13,13 @@ function lastNObsValues(kriId: string, n: number): number[] {
 }
 
 /** v2 — domain KRI grid + AI summary wall (height-synced). */
+/** Latest KRI observation time (module data), falling back to load time when there are none. */
+const KRI_REF_TS = (() => {
+  let m = 0;
+  for (const o of kriObservations) m = Math.max(m, new Date(o.as_of_ts).getTime());
+  return m || Date.now();
+})();
+
 export function KriMonitoringV2({ openDrawer, drillFromDrawer }: { openDrawer: OpenDrawer; drillFromDrawer: DrillFromDrawer }) {
   const demo = useOriDemoHints();
 
@@ -24,11 +31,7 @@ export function KriMonitoringV2({ openDrawer, drillFromDrawer }: { openDrawer: O
     return () => window.clearTimeout(t);
   }, [demo?.scrollToKriId, demo?.step]);
 
-  const refTs = useMemo(() => {
-    let m = 0;
-    for (const o of kriObservations) m = Math.max(m, new Date(o.as_of_ts).getTime());
-    return m || Date.now();
-  }, []);
+  const refTs = KRI_REF_TS;
 
   const fourWeekMs = 28 * 86400000;
 

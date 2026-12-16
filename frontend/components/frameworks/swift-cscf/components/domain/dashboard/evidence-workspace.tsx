@@ -166,9 +166,12 @@ export function EvidenceWorkspace({
   const autoFilledItemsRef = useRef<Set<string>>(new Set());
   /** Bumps when starting a new cloud-suggest or switching items — only that generation may clear `awsSuggestLoading` in `finally`. */
   const cloudSuggestGenerationRef = useRef(0);
-  useEffect(() => {
+  /** Follow the route's provider when it changes (adjusted during render, not in an effect). */
+  const [prevRouteProvider, setPrevRouteProvider] = useState(routeProvider);
+  if (prevRouteProvider !== routeProvider) {
+    setPrevRouteProvider(routeProvider);
     setSelectedProvider(routeProvider);
-  }, [routeProvider]);
+  }
 
   const providerLabel = providerDisplayName(selectedProvider);
   const connectionsReady = awsConnectionChecked && azureConnectionChecked;
@@ -346,6 +349,7 @@ export function EvidenceWorkspace({
 
   useEffect(() => {
     if (!cycleId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- checks cloud connection status via the API; resets flags when there is no cycle
       setAwsConnected(false);
       setAwsConnectionChecked(true);
       setAzureConnected(false);

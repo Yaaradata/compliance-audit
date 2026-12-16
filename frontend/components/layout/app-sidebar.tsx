@@ -147,6 +147,7 @@ export function AppSidebar() {
   }, [cycleId, cycleIdFromPath, activeCycleId, router, setActiveCycleId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     fetchDomainScores();
   }, [fetchDomainScores, pathname]);
 
@@ -210,6 +211,7 @@ export function AppSidebar() {
   const [cloudFlyoutOpen, setCloudFlyoutOpen] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px)");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- subscribes to a matchMedia query; initial value read on the client
     setHoverEnabled(mq.matches);
     const handler = () => setHoverEnabled(mq.matches);
     mq.addEventListener("change", handler);

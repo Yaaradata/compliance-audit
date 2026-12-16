@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { BankPersonaId, BankScope3MockData, BorrowerRow } from "./types";
 import { DEMO_RM_FOCUS_SECTOR, filterBorrowersForPersona, isExternalAuditor } from "./personaAccess";
 import {
@@ -53,11 +53,15 @@ export function FinancedEmissionsView({
   const [sortKey, setSortKey] = useState<"exposure" | "attributed" | "intensity" | "esg">("attributed");
   const [borrower, setBorrower] = useState<BorrowerRow | null>(null);
 
-  useEffect(() => {
-    if (!initialSector) return;
-    setSectorFilter(initialSector);
-    setTab("borrowers");
-  }, [initialSector]);
+  // Apply a sector handed in from another view (adjusted during render, not in an effect).
+  const [prevInitialSector, setPrevInitialSector] = useState<string | null>(null);
+  if (initialSector !== prevInitialSector) {
+    setPrevInitialSector(initialSector);
+    if (initialSector) {
+      setSectorFilter(initialSector);
+      setTab("borrowers");
+    }
+  }
 
   const baseBorrowers = useMemo(() => filterBorrowersForPersona(persona, data.borrowers), [data.borrowers, persona]);
 

@@ -224,11 +224,14 @@ function AutomotiveScope3DashboardLoaded() {
     scheduleNav(() => setView(defaultViewForPersona(persona)));
   }, [allowed, persona, view, scheduleNav]);
 
-  useEffect(() => {
+  // Keep the intensity tab valid for the persona (adjusted during render, not in an effect).
+  const [prevPersona, setPrevPersona] = useState(persona);
+  if (persona !== prevPersona) {
+    setPrevPersona(persona);
     const allowedTabs = intensityTabsForPersona(persona).map((t) => t.id);
     const fallback = defaultIntensityTabForPersona(persona);
     setIntensityTab((current) => (allowedTabs.includes(current) ? current : fallback));
-  }, [persona]);
+  }
 
   const navItems = useMemo(() => SIDEBAR_ORDER.filter((id) => allowed.includes(id)), [allowed]);
   const openInsights = data.insightFeed.length;

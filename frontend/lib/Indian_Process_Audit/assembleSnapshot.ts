@@ -1,4 +1,3 @@
-// @ts-nocheck — bulk mock assembly; public contracts in ./types.ts
 /**
  * Indian Process Audit — mock data assembly (single source of truth).
  * UI components must import via `@/lib/Indian_Process_Audit` only.
@@ -10,9 +9,49 @@ import {
 import type {
   AuditControl,
   EvidenceBundle,
+  EvidenceDocument,
   ProcessAuditDomainDef,
   ProcessAuditDomainId,
 } from './types';
+
+/** One SOP stage: the controls that fire there and who submits the evidence. */
+type SopStage = {
+  id: string;
+  name: string;
+  description?: string;
+  controlIds: string[];
+  owner: { role: string; team: string; submits: string };
+};
+
+type Sop = { name: string; purpose: string; stages: SopStage[] };
+
+/** A sample case and, when it fails, the stage and control where it fails. */
+type CaseRec = {
+  id: string;
+  subject: string;
+  segment: string;
+  opened: string;
+  scenario: string;
+  failStageId?: string;
+  failControlId?: string;
+  journeyException?: string;
+};
+
+type ProcessRow = {
+  key: string;
+  domainId: ProcessAuditDomainId;
+  domainLabel: string;
+  processName: string;
+  sopName: string;
+  met: number;
+  notMet: number;
+  review: number;
+  total: number;
+  deficiency: number;
+  issues: number;
+  criticalIssues: number;
+  processCompliance: number;
+};
 const DOMAINS: ProcessAuditDomainDef[] = [
   { id: 'overview',    label: 'Overview',              icon: Activity,     color: '#0f766e' },
   { id: 'customer',    label: 'Customer / KYC',        icon: Users,        color: '#1d4ed8' },
@@ -337,7 +376,7 @@ const JOURNEY_TITLE_BY_DOMAIN = {
 };
 
 /** Short column headers for the journey matrix (must align with SOP stage `id`) */
-const STAGE_SHORT_LABEL = {
+const STAGE_SHORT_LABEL: Record<string, Record<string, string>> = {
   customer: {
     app: 'App', kyc: 'KYC', risk: 'Risk', screen: 'AML', ubo: 'UBO', activate: 'Activate', review: 'Re-KYC', dormant: 'Dormant', closure: 'Close',
   },
@@ -367,11 +406,11 @@ const STAGE_SHORT_LABEL = {
   },
 };
 
-const getJourneyStageHeader = (domainId, stage) =>
+const getJourneyStageHeader = (domainId: string, stage: { id: string; name: string }) =>
   (STAGE_SHORT_LABEL[domainId] && STAGE_SHORT_LABEL[domainId][stage.id]) || stage.name.split(/\s+/).slice(0, 2).join(' ').slice(0, 12);
 
 /** Human-readable exception text for the matrix “Exception” column */
-const CONTROL_EXCEPTION_LABEL = {
+const CONTROL_EXCEPTION_LABEL: Record<string, string> = {
   'CL-01': 'CIP / ID gap', 'CL-02': 'CDD pack gap', 'CL-03': 'EDD incomplete', 'CL-04': 'Re-KYC overdue', 'CL-05': 'UBO not verified',
   'CL-06': 'Screening hit', 'CL-07': 'Risk refresh gap', 'CL-08': 'Dormant KYC gap', 'CL-09': 'Closure pack gap',
   'LN-01': 'Intake incomplete', 'LN-02': 'Bureau / consent gap', 'LN-03': 'UW policy breach', 'LN-04': 'DOA breach', 'LN-05': 'Collateral gap',
@@ -398,7 +437,7 @@ const CONTROL_EXCEPTION_LABEL = {
  * and why it is a miss against the regulatory / policy requirement. Keep each
  * entry short (2-3 sentences) so the auditor can read it inline.
  */
-const AUDITOR_FINDINGS = {
+const AUDITOR_FINDINGS: Record<string, string> = {
   // ---------- Customer Lifecycle ----------
   'CL-01': '4 accounts in the sample were activated in CBS before the PAN-NSDL verification response was archived on the CIF; 1 critical — CIF 4412876 transacted ₹2.1 L within 48 h of activation without PAN on record. Breach of RBI KYC MD §3 (CIP completion pre-activation).',
   'CL-02': '7 customers were defaulted to Low risk without the CDD questionnaire being run in the onboarding engine; 2 critical cases had NRI / cross-border exposure that warranted Medium or High. RM override note captured but Compliance concurrence missing.',
@@ -493,7 +532,7 @@ const AUDITOR_FINDINGS = {
   'OP-06': '4 BGV exceptions: BGV closed after DOJ / with pending items; 1 critical BGV is on a sensitive-role employee where the external verification came back mismatched and was not escalated.',
 };
 
-const getAuditorFocusForControl = (c) => {
+const getAuditorFocusForControl = (c: AuditControl) => {
   if (AUDITOR_FINDINGS[c.id]) return AUDITOR_FINDINGS[c.id];
   if (c.exceptions === 0 && c.violations === 0) {
     return `No failing cases in the current test window for ${c.id}. Design and evidence trail support an effective rating; continue monitoring per audit plan.`;
@@ -520,14 +559,14 @@ const OFFICER_POOL = [
 ];
 
 /** Deterministic pseudo-random hash so the same case always gets the same trail */
-const stableHash = (str) => {
+const stableHash = (str: string) => {
   let h = 0;
   for (let i = 0; i < str.length; i += 1) h = ((h * 31) + str.charCodeAt(i)) | 0;
   return Math.abs(h);
 };
 
 /** Pick an officer deterministically for a (case, stage) pair */
-const pickOfficer = (caseId, stageId) => OFFICER_POOL[stableHash(caseId + ':' + stageId) % OFFICER_POOL.length];
+const pickOfficer = (caseId: string, stageId: string) => OFFICER_POOL[stableHash(caseId + ':' + stageId) % OFFICER_POOL.length];
 
 /** Per-case definition — each case explicitly states if & where it fails so the
  *  auditor's trail is auditable rather than random. scenario:
@@ -535,7 +574,7 @@ const pickOfficer = (caseId, stageId) => OFFICER_POOL[stableHash(caseId + ':' + 
  *    - 'rejected'     : failStage marked rejected (critical failure)
  *    - 'pending'      : failStage is pending evidence submission
  */
-const CASE_POOL = {
+const CASE_POOL: Record<ProcessAuditDomainId, CaseRec[]> = {
   customer: [
     { id: 'CUST-2026-04-1001', subject: 'Ravi Kumar',         segment: 'Individual — Savings',  opened: '14 Apr 2026', scenario: 'clean' },
     { id: 'CUST-2026-04-1002', subject: 'Usha Rao',           segment: 'NRI — Savings',         opened: '14 Apr 2026', scenario: 'rejected', failStageId: 'kyc',    failControlId: 'CL-01' },
@@ -612,7 +651,7 @@ const CASE_POOL = {
 };
 
 /** Stage evidence template — generic filenames based on stage name & case id. */
-const buildStageEvidence = (caseId, stage) => {
+const buildStageEvidence = (caseId: string, stage: SopStage): EvidenceDocument[] => {
   const base = stage.name.replace(/[^A-Za-z0-9]+/g, '_');
   const rnd = stableHash(caseId + stage.id);
   const items = [
@@ -625,7 +664,7 @@ const buildStageEvidence = (caseId, stage) => {
 };
 
 /** Compute the full stage-by-stage journey for a single case. */
-const buildCaseJourney = (caseRec, sop, controls) => {
+const buildCaseJourney = (caseRec: CaseRec, sop: Sop, controls: AuditControl[]) => {
   const controlsById = Object.fromEntries(controls.map((c) => [c.id, c]));
   const failStageIdx = caseRec.scenario === 'clean' ? -1 : sop.stages.findIndex((s) => s.id === caseRec.failStageId);
 
@@ -633,11 +672,13 @@ const buildCaseJourney = (caseRec, sop, controls) => {
     const officer = pickOfficer(caseRec.id, stage.id);
 
     let status = 'accepted';
-    let submittedAt = null;
-    let evidenceItems = [];
-    let controlResults = {};
+    let submittedAt: string | null = null;
+    let evidenceItems: EvidenceDocument[] = [];
+    const controlResults: Record<string, string> = {};
 
-    const stageControls = stage.controlIds.map((cid) => controlsById[cid]).filter(Boolean);
+    const stageControls = stage.controlIds
+      .map((cid) => controlsById[cid])
+      .filter((c): c is AuditControl => Boolean(c));
 
     if (caseRec.scenario === 'clean' || failStageIdx < 0) {
       status = 'accepted';
@@ -683,7 +724,7 @@ const buildCaseJourney = (caseRec, sop, controls) => {
 };
 
 const CASES_BY_DOMAIN = Object.fromEntries(
-  Object.keys(CASE_POOL).map((domainId) => [
+  (Object.keys(CASE_POOL) as ProcessAuditDomainId[]).map((domainId) => [
     domainId,
     (CASE_POOL[domainId] || []).map((c) => buildCaseJourney(c, SOP_BY_DOMAIN[domainId], CONTROLS_BY_DOMAIN[domainId])),
   ])
@@ -705,8 +746,8 @@ const CASES_BY_DOMAIN = Object.fromEntries(
  */
 /** Find every SOP stage (across all domains) that references this control, so
  *  the auditor can see the full list of accountable evidence submitters. */
-const findStagesForControl = (ctrlId) => {
-  const results = [];
+const findStagesForControl = (ctrlId: string) => {
+  const results: { domainId: string; sopName: string; stage: SopStage }[] = [];
   Object.entries(SOP_BY_DOMAIN).forEach(([domainId, sop]) => {
     sop.stages.forEach((stage) => {
       if (stage.controlIds.includes(ctrlId)) {
@@ -719,8 +760,10 @@ const findStagesForControl = (ctrlId) => {
 
 /** For a control, pick up to 4 representative sample cases across all domains
  *  where that control actually fires so the drawer can display a real trail. */
-const findCasesForControl = (ctrlId) => {
-  const out = [];
+type CaseJourney = ReturnType<typeof buildCaseJourney>;
+
+const findCasesForControl = (ctrlId: string) => {
+  const out: { kase: CaseJourney; hit: CaseJourney['trail'][number] }[] = [];
   Object.entries(CASES_BY_DOMAIN).forEach(([, kases]) => {
     kases.forEach((k) => {
       const hit = k.trail.find((t) => t.stage.controlIds.includes(ctrlId));
@@ -728,7 +771,7 @@ const findCasesForControl = (ctrlId) => {
     });
   });
   // Prefer a mix: show some failures first, then clean, then pending
-  const order = { failure: 0, pending: 1, compliant: 2 };
+  const order: Record<string, number> = { failure: 0, pending: 1, compliant: 2 };
   out.sort((a, b) => (order[a.kase.overallStatus] - order[b.kase.overallStatus]));
   return out.slice(0, 4);
 };
@@ -783,7 +826,7 @@ const buildEvidence = (ctrl: AuditControl, domainLabel: string): EvidenceBundle 
 // ============================================================================
 
 const DOMAIN_SUMMARY = DOMAINS.filter((d) => d.id !== 'overview').map((d) => {
-  const ctrls = CONTROLS_BY_DOMAIN[d.id] || [];
+  const ctrls = CONTROLS_BY_DOMAIN[d.id as ProcessAuditDomainId] || [];
   const avg = ctrls.length ? ctrls.reduce((s, c) => s + c.compliance, 0) / ctrls.length : 0;
   return {
     id:         d.id,
@@ -817,7 +860,7 @@ const AUDIT_CYCLE = {
 };
 
 /** Per-domain audit ownership + plain-English top issue / next action. */
-const DOMAIN_AUDIT_META = {
+const DOMAIN_AUDIT_META: Record<string, { owner: string; topIssue: string; action: string }> = {
   customer:    { owner: 'Retail Banking Audit Lead',  topIssue: 'Periodic Re-KYC overdue for high-risk customers',     action: 'Re-certify high-risk Re-KYC list by 28 Apr' },
   loan:        { owner: 'Credit Audit Lead',          topIssue: 'Underwriting policy deviations on 14 sanctions',        action: 'Validate FOIR / LTV waivers against Board Risk minutes' },
   transaction: { owner: 'Payments Audit Lead',        topIssue: 'CTR filings overdue beyond 30 days',                    action: 'Pre-intimate FIU and submit the overdue CTRs' },
@@ -829,7 +872,7 @@ const DOMAIN_AUDIT_META = {
   ops:         { owner: 'TPRM Audit Lead',            topIssue: 'Vendor UBO / sanctions gaps on 3 onboarding packs',     action: 'Re-screen vendors on the live list before MSA execution' },
 };
 
-const _hash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+const _hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 
 const DOMAIN_CASE_SUMMARY = Object.fromEntries(
   Object.entries(CASES_BY_DOMAIN).map(([domainId, cases]) => {
@@ -847,7 +890,7 @@ const DOMAIN_CASE_SUMMARY = Object.fromEntries(
  * - case journeys (CASES_BY_DOMAIN)
  */
 const _scoredDomains = DOMAIN_SUMMARY.map((d) => {
-  const ctrls = CONTROLS_BY_DOMAIN[d.id] || [];
+  const ctrls = CONTROLS_BY_DOMAIN[d.id as ProcessAuditDomainId] || [];
   const caseStats = DOMAIN_CASE_SUMMARY[d.id] || { total: 0, clean: 0, failed: 0, pending: 0 };
   const tested    = ctrls.filter((c) => Number(c.sample) > 0).length;
   const notTested = Math.max(0, ctrls.length - tested);
@@ -872,7 +915,7 @@ const _scoredDomains = DOMAIN_SUMMARY.map((d) => {
   };
 });
 
-const _residualRankCutoffs = (n) => ({
+const _residualRankCutoffs = (n: number) => ({
   critical: Math.max(1, Math.floor(n * 0.3)),
   high:     Math.max(1, Math.floor(n * 0.3)),
   medium:   Math.max(1, Math.floor(n * 0.2)),
@@ -881,7 +924,7 @@ const _residualRankCutoffs = (n) => ({
 const _residualRiskById = (() => {
   const cuts = _residualRankCutoffs(_scoredDomains.length);
   const ranked = [..._scoredDomains].sort((a, b) => b.severityScore - a.severityScore);
-  const map = new Map();
+  const map = new Map<string, string>();
   ranked.forEach((d, i) => {
     const label =
       i < cuts.critical ? 'Critical'
@@ -899,12 +942,12 @@ const DOMAIN_AUDIT_VIEW = _scoredDomains.map((d) => ({
 }));
 
 /** Stage → mapped controls (same linkage as SOP aggregate). */
-const stageMappedControls = (stage, controls) =>
+const stageMappedControls = (stage: SopStage, controls: AuditControl[]) =>
   (stage.controlIds || [])
     .map((cid) => controls.find((c) => c.id === cid))
-    .filter(Boolean);
+    .filter((c): c is AuditControl => Boolean(c));
 
-const splitControlOutcomes = (mapped) => {
+const splitControlOutcomes = (mapped: AuditControl[]) => {
   let met = 0;
   let notMet = 0;
   let review = 0;
@@ -918,8 +961,8 @@ const splitControlOutcomes = (mapped) => {
 
 /** Every SOP stage × domain — for process tables, issue heat, drill-downs. */
 const ALL_PROCESS_ROWS = (() => {
-  const rows = [];
-  for (const domainId of Object.keys(SOP_BY_DOMAIN)) {
+  const rows: ProcessRow[] = [];
+  for (const domainId of Object.keys(SOP_BY_DOMAIN) as ProcessAuditDomainId[]) {
     const sop = SOP_BY_DOMAIN[domainId];
     const controls = CONTROLS_BY_DOMAIN[domainId] || [];
     const domainLabel = DOMAIN_SUMMARY.find((x) => x.id === domainId)?.domain || domainId;
@@ -954,8 +997,8 @@ const ALL_PROCESS_ROWS = (() => {
 })();
 
 const DOMAIN_PROCESS_MAPPING_ROWS = DOMAIN_SUMMARY.map((d) => {
-  const sop = SOP_BY_DOMAIN[d.id];
-  const controls = CONTROLS_BY_DOMAIN[d.id] || [];
+  const sop = SOP_BY_DOMAIN[d.id as ProcessAuditDomainId];
+  const controls = CONTROLS_BY_DOMAIN[d.id as ProcessAuditDomainId] || [];
   const stages = sop?.stages || [];
   let sumStageComp = 0;
   for (const st of stages) {
@@ -997,7 +1040,7 @@ const FINDINGS_SUMMARY_CHART_DATA = DOMAIN_AUDIT_VIEW.map((d) => ({
   fullDomain: d.domain,
 }));
 
-const MAX_ISSUE_PROCESS_ROW = ALL_PROCESS_ROWS.reduce(
+const MAX_ISSUE_PROCESS_ROW = ALL_PROCESS_ROWS.reduce<ProcessRow | null>(
   (best, r) => (r.issues > (best?.issues ?? -1) ? r : best),
   null,
 );
@@ -1023,7 +1066,7 @@ const AUDIT_TOTALS = DOMAIN_AUDIT_VIEW.reduce((a, d) => ({
 
 /** Controls with deficient evidence / design status (maps to “Evidence missing” KPI). */
 const EVIDENCE_MISSING_COUNT = DOMAIN_SUMMARY.reduce(
-  (n, d) => n + (CONTROLS_BY_DOMAIN[d.id] || []).filter((c) => c.status === 'deficient').length,
+  (n, d) => n + (CONTROLS_BY_DOMAIN[d.id as ProcessAuditDomainId] || []).filter((c) => c.status === 'deficient').length,
   0
 );
 
@@ -1033,7 +1076,7 @@ const RESIDUAL_RISK_OVERALL =
   : DOMAIN_AUDIT_VIEW.some((d) => d.residualRisk === 'Medium') ? 'Medium'
   : 'Low';
 
-const RESIDUAL_RISK_TONE = {
+const RESIDUAL_RISK_TONE: Record<string, { text: string; bg: string; ring: string; dot: string }> = {
   Critical: { text: 'text-red-700',     bg: 'bg-red-50',     ring: 'ring-red-200',     dot: 'bg-red-500' },
   High:     { text: 'text-orange-700',  bg: 'bg-orange-50',  ring: 'ring-orange-200',  dot: 'bg-orange-500' },
   Medium:   { text: 'text-amber-700',   bg: 'bg-amber-50',   ring: 'ring-amber-200',   dot: 'bg-amber-500' },
@@ -1041,7 +1084,7 @@ const RESIDUAL_RISK_TONE = {
 };
 
 /** Single-line display for AI actions (full text in `title` on hover). */
-const toOneLineSolution = (raw, maxLen = 118) => {
+const toOneLineSolution = (raw: string | null | undefined, maxLen = 118) => {
   const t = String(raw || '').replace(/\s+/g, ' ').trim();
   if (!t) return '—';
   if (t.length <= maxLen) return t;
@@ -1055,9 +1098,9 @@ const toOneLineSolution = (raw, maxLen = 118) => {
  * DOMAIN_AUDIT_VIEW so auditors see the complete picture, not only critical items.
  * Each entry: severity pill, title, recommendation; click drills to the domain.
  */
-const SEVERITY_RANK = { Critical: 0, High: 1, Medium: 2, Low: 3 };
+const SEVERITY_RANK: Record<string, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 };
 
-const severityToTone = (sev) =>
+const severityToTone = (sev: string) =>
   (sev === 'Critical' ? 'critical'
     : sev === 'High' ? 'high'
     : sev === 'Medium' ? 'medium'
@@ -1085,7 +1128,7 @@ const AI_AUDIT_INTEL = (() => {
       };
     });
 
-  const severityCounts = findings.reduce(
+  const severityCounts = findings.reduce<Record<string, number>>(
     (acc, f) => ({ ...acc, [f.severity]: (acc[f.severity] || 0) + 1 }),
     { Critical: 0, High: 0, Medium: 0, Low: 0 }
   );

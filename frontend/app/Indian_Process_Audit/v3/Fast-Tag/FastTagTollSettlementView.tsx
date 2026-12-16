@@ -107,9 +107,15 @@ export default function FastTagTollSettlementView({
 }: Props) {
   const [drill, setDrill] = useState<TollDrillState>(null);
 
+  // Open the requested plaza break when the prop changes (adjusted during render, not in an effect).
+  const [prevInitialPlazaBreakId, setPrevInitialPlazaBreakId] = useState<typeof initialPlazaBreakId>(undefined);
+  if (initialPlazaBreakId !== prevInitialPlazaBreakId) {
+    setPrevInitialPlazaBreakId(initialPlazaBreakId);
+    if (initialPlazaBreakId) setDrill({ kind: 'plaza-break', id: initialPlazaBreakId });
+  }
+
   useEffect(() => {
     if (!initialPlazaBreakId) return;
-    setDrill({ kind: 'plaza-break', id: initialPlazaBreakId });
     onInitialPlazaBreakHandled?.();
   }, [initialPlazaBreakId, onInitialPlazaBreakHandled]);
 

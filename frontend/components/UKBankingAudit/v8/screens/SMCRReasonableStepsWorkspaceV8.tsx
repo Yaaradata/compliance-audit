@@ -124,7 +124,7 @@ export function SMCRReasonableStepsWorkspaceV8({ variant = 'v2', selectedSMFId, 
         </div>
 
         {/* SMF picker */}
-        <div className="flex items-center gap-2 mt-4 pt-4 border-t border-slate-100">
+        <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-slate-100">
           <span className="text-[10px] text-slate-500">View SMF:</span>
           {smfHolders.map(s => (
             <button key={s.id} onClick={() => setSelectedSMFId(s.id)}

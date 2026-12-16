@@ -172,13 +172,23 @@ export function RcaWorkspace({
     setOrmAwaitingApprovalLens(false);
   }, []);
 
+  const isAwaitingApprovalIntent =
+    !!ormCrossNav && ormCrossNav.target === 'rcaWorkspace' && ormCrossNav.preset === 'awaiting_approval';
+
+  // Apply the cross-nav preset when a new intent arrives (adjusted during render, not in an effect).
+  const [prevOrmCrossNav, setPrevOrmCrossNav] = useState<typeof ormCrossNav>(null);
+  if (ormCrossNav !== prevOrmCrossNav) {
+    setPrevOrmCrossNav(ormCrossNav);
+    if (isAwaitingApprovalIntent) {
+      setStatusFilter('');
+      setMethodologyFilter('');
+      setOrmAwaitingApprovalLens(true);
+    }
+  }
+
   useEffect(() => {
-    if (!ormCrossNav || ormCrossNav.target !== 'rcaWorkspace' || ormCrossNav.preset !== 'awaiting_approval') return;
-    setStatusFilter('');
-    setMethodologyFilter('');
-    setOrmAwaitingApprovalLens(true);
-    consumeOrmCrossNav?.();
-  }, [ormCrossNav, consumeOrmCrossNav]);
+    if (isAwaitingApprovalIntent) consumeOrmCrossNav?.();
+  }, [isAwaitingApprovalIntent, ormCrossNav, consumeOrmCrossNav]);
 
   const filteredRcas = useMemo(() => {
     return rcas.filter((r) => {

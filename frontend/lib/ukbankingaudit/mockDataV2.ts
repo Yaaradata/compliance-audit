@@ -1,4 +1,3 @@
-// @ts-nocheck
 // ============================================================================
 // mockControlTraceData.js
 // UK Banking Risk, Compliance & Audit Platform — Demo Mock Data
@@ -15,11 +14,11 @@
 const ANCHOR_DATE = new Date('2026-04-30T18:00:00Z');
 const DAY_MS = 86400000;
 const WEEK_MS = 7 * DAY_MS;
-const daysAgo = (n) => new Date(ANCHOR_DATE.getTime() - n * DAY_MS).toISOString();
-const weeksAgo = (n) => new Date(ANCHOR_DATE.getTime() - n * WEEK_MS).toISOString();
-const dateOnly = (n) => daysAgo(n).slice(0, 10);
-const wobble = (a, i) => Math.sin(i * 1.7) * a * 0.5 + Math.cos(i * 0.9) * a * 0.3;
-const trendingSeries = (start, end, points = 13, noise = 1.2) => {
+const daysAgo = (n: number) => new Date(ANCHOR_DATE.getTime() - n * DAY_MS).toISOString();
+const weeksAgo = (n: number) => new Date(ANCHOR_DATE.getTime() - n * WEEK_MS).toISOString();
+const dateOnly = (n: number) => daysAgo(n).slice(0, 10);
+const wobble = (a: number, i: number) => Math.sin(i * 1.7) * a * 0.5 + Math.cos(i * 0.9) * a * 0.3;
+const trendingSeries = (start: number, end: number, points = 13, noise = 1.2) => {
   const out = [];
   for (let i = 0; i < points; i++) {
     const t = i / (points - 1);
@@ -27,7 +26,7 @@ const trendingSeries = (start, end, points = 13, noise = 1.2) => {
   }
   return out;
 };
-const stableSeries = (centre, points = 13, noise = 0.8) => {
+const stableSeries = (centre: number, points = 13, noise = 0.8) => {
   const out = [];
   for (let i = 0; i < points; i++) out.push(Math.round((centre + wobble(noise, i)) * 10) / 10);
   return out;
@@ -1330,7 +1329,7 @@ const controlInstances = [
 ];
 
 // Bind controls[].recentInstanceIds to actual generated AML-C002 IDs
-controls.find(c => c.id === 'AML-C002').recentInstanceIds = _amlC002Instances.slice(0, 10).map(ci => ci.id);
+controls.find(c => c.id === 'AML-C002')!.recentInstanceIds = _amlC002Instances.slice(0, 10).map(ci => ci.id);
 
 // Evidence records — match every non-missing ControlInstance + reasonable-steps trail
 const _amlC002Evidence = (() => {

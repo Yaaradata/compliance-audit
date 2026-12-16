@@ -34,7 +34,7 @@ export function RedSpotlight({
       <p className="py-6 text-center text-sm text-slate-500">Nothing is outside appetite this period.</p>
     ) : (
       <>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[900px] border-collapse text-left text-[11.5px] leading-snug">
             <thead>
               <tr className="border-b border-slate-200 text-[10px] font-semibold uppercase tracking-wide text-slate-500">

@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- legacy untyped module; full typing is out of scope for lint cleanup
 // @ts-nocheck
 'use client';
 
@@ -44,11 +45,10 @@ const MLRO_WALKTHROUGH_LINE =
  */
 export function MLROWorkspaceV7({ openDrawer, setActiveScreen, setSelectedGSRId }) {
   const persona = personas.find((p) => p.id === 'smf17');
+  const [lens, setLens] = useState(MLRO_DASHBOARD_LENSES[0].id);
   if (!persona) return <EmptyState message="MLRO persona not configured." />;
 
   const fincrimeDomain = RISK_DOMAINS_V4.find((d) => d.id === 'fincrime');
-
-  const [lens, setLens] = useState(MLRO_DASHBOARD_LENSES[0].id);
 
   const fcKRIs = (kris || []).filter((k) => {
     const r = (risks || []).find((rr) => rr.id === k.riskId);

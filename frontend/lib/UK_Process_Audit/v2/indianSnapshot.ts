@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- legacy untyped module; full typing is out of scope for lint cleanup
 // @ts-nocheck — adapter layer: maps the UK Process Audit data into the exact
 // `ProcessAuditSnapshot` contract consumed by the ported Indian dashboard
 // components. Public UK contracts live in `@/lib/UK_Process_Audit`.

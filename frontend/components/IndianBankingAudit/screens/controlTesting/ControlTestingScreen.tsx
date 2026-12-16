@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CalendarClock,
@@ -87,10 +87,12 @@ export function ControlTestingScreen({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(controlIdParam);
 
-  useEffect(() => {
-    if (!controlIdParam) return;
-    setSelectedId(controlIdParam);
-  }, [controlIdParam]);
+  // Follow the URL param when it changes (adjusted during render, not in an effect).
+  const [prevControlIdParam, setPrevControlIdParam] = useState(controlIdParam);
+  if (controlIdParam !== prevControlIdParam) {
+    setPrevControlIdParam(controlIdParam);
+    if (controlIdParam) setSelectedId(controlIdParam);
+  }
 
   // Map of obligations linked to each control, derived once
   const obligationsByControl = useMemo(() => {

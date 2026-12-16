@@ -150,6 +150,7 @@ function AzureDashboardPageContent() {
 
   useEffect(() => {
     if (searchParams.get("azure_oauth") !== "success") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs state from the OAuth redirect query string on load
     setMicrosoftSignInWelcome(true);
     const next = new URLSearchParams(searchParams.toString());
     next.delete("azure_oauth");

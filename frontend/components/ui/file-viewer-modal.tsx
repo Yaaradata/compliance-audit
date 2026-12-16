@@ -45,6 +45,7 @@ export function FileViewerModal({
 
   useEffect(() => {
     if (!attachment || !submissionId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the attachment from the API
     setLoading(true);
     setError(null);
     setUrl(null);

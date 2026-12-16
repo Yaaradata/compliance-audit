@@ -14,7 +14,7 @@ import { measuresByL1, personLabel, RAG_WORD } from "@/lib/ukboard/v2/riskProfil
 import { ExceptionTree, RollupChip } from "./appetite";
 import { MeasureVisual, Sparkline, StanceLine } from "./visuals";
 import { useDrawer } from "./drawerContext";
-import { Card, DeltaMark, LineItem, StatusPill, useFigures } from "./present";
+import { Card, DeltaMark, LineItem, StatusPill, useFigures, ScrollX } from "./present";
 import { useStore } from "./store";
 import { focus, Pill } from "./ui";
 
@@ -33,6 +33,7 @@ function MeasureTable({ visuals }: { visuals?: boolean }) {
   const head = `${row} !min-h-7 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500`;
   return (
     <Card title="Risk appetite metrics" flush>
+      <ScrollX cols={visuals ? VISUAL_COLS : TEXT_COLS}>
       <div {...(visuals ? { "data-chart": "measure-visuals" } : {})}>
         {visuals ? (
           <div className={head}>
@@ -71,6 +72,7 @@ function MeasureTable({ visuals }: { visuals?: boolean }) {
           </button>
         ) : null}
       </div>
+      </ScrollX>
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- legacy untyped module; full typing is out of scope for lint cleanup
 // @ts-nocheck
 'use client';
 
@@ -769,7 +770,7 @@ export default function UKBankingControlTrace({ variant = 'v2' } = {}) {
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased">
       {/* ── TOP BAR ─────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
-        <div className="px-6 py-3 flex items-center gap-6">
+        <div className={variant === "v8" ? "px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-6 gap-y-2" : "px-6 py-3 flex items-center gap-6"}>
           <div className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-md bg-gradient-to-br from-indigo-600 to-indigo-800 flex items-center justify-center text-white font-bold text-sm">RC</div>
             <div>
@@ -779,17 +780,17 @@ export default function UKBankingControlTrace({ variant = 'v2' } = {}) {
           </div>
 
           {/* Persona switcher */}
-          <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-0.5">
+          <div className={`flex items-center gap-1 bg-slate-100 rounded-lg p-0.5${variant === "v8" ? " max-w-full overflow-x-auto" : ""}`}>
             {personas.map(p => (
               <button key={p.id} onClick={() => switchPersona(p.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition ${activePersona === p.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition ${variant === "v8" ? "shrink-0 whitespace-nowrap " : ""}${activePersona === p.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
                 {p.label}
               </button>
             ))}
           </div>
 
           {/* Search */}
-          <div className="flex-1 max-w-md">
+          <div className={variant === "v8" ? "flex-1 min-w-[180px] max-w-md" : "flex-1 max-w-md"}>
             <input type="text" placeholder="Search risks, controls, obligations, SMFs…" className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300" />
           </div>
 
@@ -807,16 +808,16 @@ export default function UKBankingControlTrace({ variant = 'v2' } = {}) {
         </div>
 
         {/* Nav */}
-        <nav className="px-6 flex items-center gap-1 border-t border-slate-100">
+        <nav className={`px-6 flex items-center gap-1 border-t border-slate-100${variant === "v8" ? " overflow-x-auto" : ""}`}>
           {navItems.map(n => (
             <button key={n.id} onClick={() => setActiveScreen(n.screen)}
-              className={`px-4 py-2 text-xs font-medium border-b-2 transition ${activeScreen === n.screen ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
+              className={`px-4 py-2 text-xs font-medium border-b-2 transition ${variant === "v8" ? "shrink-0 whitespace-nowrap " : ""}${activeScreen === n.screen ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
               {n.label}
             </button>
           ))}
           {variant === "v8" && (
             <button onClick={() => setActiveScreen("coverageMap")}
-              className={`ml-auto px-4 py-2 text-xs font-medium border-b-2 transition ${activeScreen === "coverageMap" ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-900"}`}>
+              className={`ml-auto shrink-0 whitespace-nowrap px-4 py-2 text-xs font-medium border-b-2 transition ${activeScreen === "coverageMap" ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-900"}`}>
               Reference ▸ RCSA Coverage
             </button>
           )}
@@ -1123,6 +1124,27 @@ const WhatChangedThisWeek = ({ items = [] }) => (
   </div>
 );
 
+const categoryDrillRiskBand = (r) => r.residualRating === "high" ? "red"
+                     : r.residualRating === "medium" ? "amber" : "green";
+
+const CategoryDrillRiskRow = ({ r, openDrawer }) => (
+  <button onClick={() => openDrawer("risk", r.id, "croBoardView")}
+    className="w-full text-left px-5 py-3 hover:bg-slate-50 transition flex items-start gap-3 border-t border-slate-100 first:border-t-0">
+    <div className={`mt-1 h-2 w-2 rounded-full flex-shrink-0 ${bandDot(categoryDrillRiskBand(r))}`} />
+    <div className="flex-1 min-w-0">
+      <div className="text-sm font-medium text-slate-900 truncate">{r.title}</div>
+      <div className="text-[11px] text-slate-500 mt-0.5">{r.id} · owner {r.ownerRole} · accountable {r.accountableSMFId}</div>
+    </div>
+    <StatusBadge tone={categoryDrillRiskBand(r)} label={`${r.residualScore}`} size="xs" />
+  </button>
+);
+
+const CategoryDrillSectionHeader = ({ band, count, label }) => (
+  <div className={`px-5 py-2 text-[10px] uppercase tracking-wider font-bold border-y ${bandBg(band)}`}>
+    {label} · {count}
+  </div>
+);
+
 // Inline drill panel — opens below the 5-up grid when a tile is clicked.
 // Amber-first; red below; green collapsed by default (per spec §2.5).
 function CategoryDrillPanel({ categoryId, openDrawer, onClose }) {
@@ -1130,30 +1152,11 @@ function CategoryDrillPanel({ categoryId, openDrawer, onClose }) {
   const [showGreen, setShowGreen] = useState(false);
   if (!cat) return null;
 
-  const riskBand = (r) => r.residualRating === "high" ? "red"
-                       : r.residualRating === "medium" ? "amber" : "green";
+  const riskBand = categoryDrillRiskBand;
   const contributing = (risks || []).filter(r => r.croCategoryId === categoryId);
   const amberRisks = contributing.filter(r => riskBand(r) === "amber");
   const redRisks   = contributing.filter(r => riskBand(r) === "red");
   const greenRisks = contributing.filter(r => riskBand(r) === "green");
-
-  const RiskRow = ({ r }) => (
-    <button onClick={() => openDrawer("risk", r.id, "croBoardView")}
-      className="w-full text-left px-5 py-3 hover:bg-slate-50 transition flex items-start gap-3 border-t border-slate-100 first:border-t-0">
-      <div className={`mt-1 h-2 w-2 rounded-full flex-shrink-0 ${bandDot(riskBand(r))}`} />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-slate-900 truncate">{r.title}</div>
-        <div className="text-[11px] text-slate-500 mt-0.5">{r.id} · owner {r.ownerRole} · accountable {r.accountableSMFId}</div>
-      </div>
-      <StatusBadge tone={riskBand(r)} label={`${r.residualScore}`} size="xs" />
-    </button>
-  );
-
-  const SectionHeader = ({ band, count, label }) => (
-    <div className={`px-5 py-2 text-[10px] uppercase tracking-wider font-bold border-y ${bandBg(band)}`}>
-      {label} · {count}
-    </div>
-  );
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -1172,15 +1175,15 @@ function CategoryDrillPanel({ categoryId, openDrawer, onClose }) {
 
       {amberRisks.length > 0 && (
         <>
-          <SectionHeader band="amber" count={amberRisks.length} label="Amber" />
-          {amberRisks.map(r => <RiskRow key={r.id} r={r} />)}
+          <CategoryDrillSectionHeader band="amber" count={amberRisks.length} label="Amber" />
+          {amberRisks.map(r => <CategoryDrillRiskRow key={r.id} r={r} openDrawer={openDrawer} />)}
         </>
       )}
 
       {redRisks.length > 0 && (
         <>
-          <SectionHeader band="red" count={redRisks.length} label="Red" />
-          {redRisks.map(r => <RiskRow key={r.id} r={r} />)}
+          <CategoryDrillSectionHeader band="red" count={redRisks.length} label="Red" />
+          {redRisks.map(r => <CategoryDrillRiskRow key={r.id} r={r} openDrawer={openDrawer} />)}
         </>
       )}
 
@@ -1191,7 +1194,7 @@ function CategoryDrillPanel({ categoryId, openDrawer, onClose }) {
             <span>Green · {greenRisks.length} {showGreen ? "(showing)" : "(collapsed)"}</span>
             <span>{showGreen ? "▾" : "▸"}</span>
           </button>
-          {showGreen && greenRisks.map(r => <RiskRow key={r.id} r={r} />)}
+          {showGreen && greenRisks.map(r => <CategoryDrillRiskRow key={r.id} r={r} openDrawer={openDrawer} />)}
         </>
       )}
 
@@ -3163,7 +3166,7 @@ function IssueDetailContent({ issue, drillFromDrawer }) {
 // ─── DRAWER CONTENT: Evidence ─────────────────────────────────────────────
 function EvidenceDetailContent({ entityId }) {
   // Resolve: either evidence record id, or control instance id (for missing-evidence placeholder)
-  let evidence = getEvidence(entityId);
+  const evidence = getEvidence(entityId);
   let placeholderInstance = null;
   if (!evidence) {
     const ci = getControlInstance(entityId);

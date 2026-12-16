@@ -12,7 +12,7 @@ export function deriveFastTagCompliance(seed: {
   violations: number;
 }): number {
   const exceptionRate = (seed.exceptions / Math.max(seed.population, 1)) * 100;
-  let comp = 100 - exceptionRate * 12 - seed.violations * 1.15;
+  const comp = 100 - exceptionRate * 12 - seed.violations * 1.15;
   return Number(Math.max(85, Math.min(99.4, comp)).toFixed(1));
 }
 

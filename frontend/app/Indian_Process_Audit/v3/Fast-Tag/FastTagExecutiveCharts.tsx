@@ -66,6 +66,8 @@ export function ExecChartFrame({
   children: React.ReactNode;
 }) {
   const [ready, setReady] = useState(false);
+  // Charts measure the DOM, so render them only after mount on the client (avoids a hydration mismatch).
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- client-only mount flag
   useEffect(() => setReady(true), []);
 
   return (

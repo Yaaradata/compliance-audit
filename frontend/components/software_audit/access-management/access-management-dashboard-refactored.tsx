@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- untyped mock-data dashboard (~170 TS errors without it); typing it is a separate task
 // @ts-nocheck
 "use client";
 
@@ -120,7 +121,7 @@ function buildUsers(){
 
 /* ══════════════════════ MAIN ══════════════════════ */
 export default function AccessManagement(){
-  const users=useMemo(buildUsers,[]);
+  const users=useMemo(()=>buildUsers(),[]);
   const [tab,setTab]=useState("overview");
   const [sel,setSel]=useState(null);
   const [q,setQ]=useState("");

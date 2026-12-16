@@ -17,6 +17,7 @@ export function ScrollZone2StickyHeader() {
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- client clock and locale; rendering it on the server would mismatch on hydration
     setLastUpdated(formatLastUpdated());
   }, []);
 

@@ -1194,7 +1194,7 @@ function SectorKpiDrillBook({
 
 function SectorKpiDrillExposure({ sectorRows }: { sectorRows: SectorEmissionRow[] }) {
   const total = sectorRows.reduce((s, x) => s + x.exposureINRCr, 0);
-  const rows = useMemo(() => [...sectorRows].sort((a, b) => b.exposureINRCr - a.exposureINRCr).slice(0, 10), [sectorRows]);
+  const rows = [...sectorRows].sort((a, b) => b.exposureINRCr - a.exposureINRCr).slice(0, 10);
   return (
     <div className="space-y-6 text-sm">
       <p className="leading-relaxed text-[var(--foreground-muted)]">

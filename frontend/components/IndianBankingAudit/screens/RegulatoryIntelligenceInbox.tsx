@@ -255,14 +255,14 @@ function RegulatoryIntelligenceInboxInner() {
             ? 'effective_within_30'
             : 'uncovered';
 
-    setKpiLinkFilter((prev) => (prev === next ? null : next));
-  }, []);
-
-  useEffect(() => {
-    if (!kpiLinkFilter) return;
-    setActiveStatusFilterState('All Stages');
-    setActiveSourceFilterState('All Sources');
-    setPenaltyOnlyFilter(false);
+    const nextFilter = kpiLinkFilter === next ? null : next;
+    setKpiLinkFilter(nextFilter);
+    // A KPI link replaces the stage / source / penalty filters.
+    if (nextFilter) {
+      setActiveStatusFilterState('All Stages');
+      setActiveSourceFilterState('All Sources');
+      setPenaltyOnlyFilter(false);
+    }
   }, [kpiLinkFilter]);
 
   const onSelectAlert = useCallback((id: string) => {

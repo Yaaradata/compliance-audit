@@ -264,9 +264,11 @@ function EditableCriterion({
   const [showNoteBox, setShowNoteBox] = useState(!!defaultExpandNote);
   const [threadNotesCount, setThreadNotesCount] = useState(0);
 
-  useEffect(() => {
+  const [prevUserNote, setPrevUserNote] = useState(userNote);
+  if (prevUserNote !== userNote) {
+    setPrevUserNote(userNote);
     setNoteDraft(userNote ?? "");
-  }, [userNote]);
+  }
 
   const handleSaveNote = () => {
     onDescriptionChange(noteDraft);

@@ -93,6 +93,7 @@ export default function GcpConnectPage() {
     const p = new URLSearchParams(window.location.search);
     const st = p.get("gcp_oauth");
     if (st === "success") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs state from the OAuth redirect query string on load
       setMessage({ type: "success", text: "Google account connected for this cycle." });
       load().then(() => redirectIfGcpReady(activeCycleId));
       window.history.replaceState({}, "", window.location.pathname);

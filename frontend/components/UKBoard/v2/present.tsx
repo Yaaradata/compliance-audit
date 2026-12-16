@@ -134,8 +134,8 @@ export function HeadlineBar({ posture, postureNote, line, ask, right }: { postur
   const border = posture === "green" ? HEAD_BORDER.within : HEAD_BORDER[posture];
   return (
     <section data-headline className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-l-4 border-slate-200 bg-white px-4 py-2.5 ${border}`}>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-xs text-slate-500">
+      <div className="min-w-0 flex-1 basis-[26rem]">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
           <span className="font-semibold uppercase tracking-wide">Firm posture</span>
           <Pill tone={posture} label={RAG_WORD[posture]} />
           <span>{postureNote}</span>
@@ -194,7 +194,7 @@ export function LinkMore({ onClick, label }: { onClick: () => void; label: strin
 }
 
 export function Chip({ children }: { children: ReactNode }) {
-  return <span className="whitespace-nowrap rounded border border-slate-200 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">{children}</span>;
+  return <span className="rounded border border-slate-200 px-1.5 py-0.5 text-[11px] sm:whitespace-nowrap font-semibold tabular-nums text-slate-600">{children}</span>;
 }
 
 /** The only tinted block. Five computed counts. */
@@ -350,11 +350,45 @@ export function EventList({ title, right, items, showAll }: { title: string; rig
 }
 
 /** Generic table inside a card: header row plus rows; numbers right-aligned by column flag. */
+/* ── Horizontal fit ──────────────────────────────────────────────────── */
+
+/** Narrowest width (px) a grid-cols-[…] template can take, so a table scrolls inside its card instead of widening the page. */
+export function gridMinWidth(cols: string): number {
+  const token = cols.split(/\s+/).find((c) => c.startsWith("grid-cols-[")) ?? "";
+  const tracks = token.slice("grid-cols-[".length, -1).split("_").filter(Boolean);
+  const size = (t: string): number => {
+    const px = /^(\d+)px$/.exec(t);
+    if (px) return Number(px[1]);
+    const mm = /^minmax\((\d+)(?:px)?,/.exec(t);
+    if (mm) return Number(mm[1]);
+    return t === "auto" ? 56 : 0;
+  };
+  let total = 0;
+  let count = 0;
+  for (const t of tracks) {
+    const rep = /^repeat\((\d+),(.+)\)$/.exec(t);
+    const n = rep ? Number(rep[1]) : 1;
+    total += n * size(rep ? rep[2] : t);
+    count += n;
+  }
+  return total + Math.max(0, count - 1) * 12 + 32 + 3;
+}
+
+/** Lets a fixed-column table scroll sideways on narrow screens; the page itself never scrolls sideways. */
+export function ScrollX({ cols, children }: { cols: string; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto [contain:inline-size]">
+      <div style={{ minWidth: gridMinWidth(cols) }}>{children}</div>
+    </div>
+  );
+}
+
 export function Table({ title, right, cols, head, rows, rightCols = [], max = 8 }: { title: string; right?: ReactNode; cols: string; head: string[]; rows: { key: string; cells: ReactNode[]; rail?: Tone; onClick?: (el: HTMLElement) => void }[]; rightCols?: number[]; max?: number }) {
   const grid = `grid min-h-9 ${cols} items-center gap-3 px-4 py-1 text-[13px] leading-snug`;
   const [shown, more] = useCollapse(rows, max);
   return (
     <Card title={title} flush right={right}>
+      <ScrollX cols={cols}>
       <div className={`${grid} !min-h-7 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500`}>
         {head.map((h, i) => (
           <span key={h} className={rightCols.includes(i) ? "text-right" : ""}>
@@ -383,6 +417,7 @@ export function Table({ title, right, cols, head, rows, rightCols = [], max = 8 
           </div>
         );
       })}
+      </ScrollX>
       {more ? <div className="px-4">{more}</div> : null}
     </Card>
   );
@@ -415,7 +450,7 @@ export function MeasureTable({ title, variant, onWithin }: { title: string; vari
   const rightHead = new Set(["Amber trigger", "Appetite limit", "Change", "Status"]);
   return (
     <Card title={title} flush right={full ? <span className="text-xs text-slate-500">{`${MEASURES.length} measures`}</span> : undefined}>
-      <div>
+      <ScrollX cols={cols}>
         <div className={`${cols} !min-h-7 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500`}>
           {head.map((h) => (
             <span key={h} className={rightHead.has(h) ? "text-right" : ""}>
@@ -463,7 +498,7 @@ export function MeasureTable({ title, variant, onWithin }: { title: string; vari
             {within} within appetite <span className="ml-1 font-semibold text-indigo-700">›</span>
           </button>
         ) : null}
-      </div>
+      </ScrollX>
     </Card>
   );
 }

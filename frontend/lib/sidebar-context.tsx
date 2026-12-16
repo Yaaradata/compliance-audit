@@ -18,6 +18,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads persisted value from localStorage after mount (SSR-safe)
       if (stored !== null) setOpenState(stored === "true");
     } catch {
       /* ignore */

@@ -126,7 +126,7 @@ export function ClaimLine({
 /** Always-visible legend. Never place this inside a tooltip — the encoding must be readable at rest. */
 export function ClaimLegend() {
   return (
-    <div className="flex items-center gap-4 text-[10px] text-slate-500">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-slate-500">
       <span className="flex items-center gap-1.5">
         <span className="h-1.5 w-1.5 rounded-full bg-slate-700" />
         RULE · matched deterministically

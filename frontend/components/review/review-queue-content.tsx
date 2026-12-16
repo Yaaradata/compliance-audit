@@ -141,10 +141,13 @@ export function ReviewQueueContent({
   const [itemNames, setItemNames] = useState<Record<string, string>>({});
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
 
-  useEffect(() => {
+  /** Re-sync the uncontrolled level filter when `level` / control mode changes (adjusted during render). */
+  const [prevLevelSync, setPrevLevelSync] = useState({ level, controlledLevelFilter });
+  if (prevLevelSync.level !== level || prevLevelSync.controlledLevelFilter !== controlledLevelFilter) {
+    setPrevLevelSync({ level, controlledLevelFilter });
     const next = level === "all" ? "all" : level;
     if (controlledLevelFilter === undefined) setInternalLevelFilter(next);
-  }, [level, controlledLevelFilter]);
+  }
 
   const fetchReviews = useCallback(async () => {
     if (!cycleId) return;
@@ -161,6 +164,7 @@ export function ReviewQueueContent({
   }, [cycleId, roleLevel]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     fetchReviews();
   }, [fetchReviews]);
 
@@ -170,6 +174,7 @@ export function ReviewQueueContent({
 
   useEffect(() => {
     if (!cycleId || reviews.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setItemNames({});
       return;
     }

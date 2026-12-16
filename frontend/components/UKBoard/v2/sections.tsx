@@ -179,7 +179,9 @@ function AttestationHeatmap() {
   useFigures(["f:attest-record"]);
   return (
     <ChartCard id="attestation-heatmap" title="Attestation record" right={<Chip>{`${r.onTime} of ${r.cells} owner-months on time`}</Chip>}>
-      <div className="grid grid-cols-[170px_repeat(12,minmax(0,1fr))] items-center gap-1 pt-1 text-[11px] text-slate-500">
+      <div className="overflow-x-auto [contain:inline-size]">
+        <div className="min-w-[560px]">
+<div className="grid grid-cols-[170px_repeat(12,minmax(0,1fr))] items-center gap-1 pt-1 text-[11px] text-slate-500">
         <span />
         {SIGNOFF_MONTHS.map((m) => (
           <span key={m} className="text-center">
@@ -194,6 +196,8 @@ function AttestationHeatmap() {
             ))}
           </div>
         ))}
+      </div>
+        </div>
       </div>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600">
         {(Object.keys(MARK) as SignOffMark[]).map((k) => (

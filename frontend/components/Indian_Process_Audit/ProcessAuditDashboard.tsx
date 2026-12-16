@@ -1,4 +1,3 @@
-// @ts-nocheck — presentation layer; data from @/lib/Indian_Process_Audit
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,21 +17,58 @@ import {
   Radio,
 } from 'lucide-react';
 import AuditCard, { AuditCardSkeleton } from '@/components/Indian_Process_Audit/AuditCard';
-import { Scope3KpiStrip } from '@/components/scope3emissions/scope3-kpi';
+import { Scope3KpiStrip, type Scope3KpiItem } from '@/components/scope3emissions/scope3-kpi';
 import { useIpaVersion } from '@/components/Indian_Process_Audit/ipa/IpaVersionProvider';
 import {
   hasModernIpaFeatures,
   hasV3JourneyCommandCenter,
 } from '@/components/Indian_Process_Audit/ipa/ipaVersion';
 import JourneyCommandCenterView from '@/components/Indian_Process_Audit/journey/v3/JourneyCommandCenterView';
-import { getIpaFastTagModule } from '@/app/Indian_Process_Audit/_shared/ipaFastTagModule';
+import { getIpaFastTagModule, type IpaFastTagModule } from '@/app/Indian_Process_Audit/_shared/ipaFastTagModule';
 import DomainJourneyCasesView from '@/components/Indian_Process_Audit/journey/DomainJourneyCasesView';
 import { getJourneyDomainConfig } from '@/components/Indian_Process_Audit/journey/journeyDomainConfigs';
 import { getProcessAuditData } from '@/lib/Indian_Process_Audit';
-import type { AuditControl, EvidenceDrawerState, ProcessAuditTabId } from '@/lib/Indian_Process_Audit/types';
+import type {
+  AuditControl,
+  EvidenceBundle,
+  EvidenceDocument,
+  EvidenceDrawerState,
+  ProcessAuditDomainId,
+  ProcessAuditTabId,
+} from '@/lib/Indian_Process_Audit/types';
+import type { JourneyCaseLike } from '@/components/Indian_Process_Audit/journey/journeyCaseTypes';
 
 const D = getProcessAuditData();
-const AI_ALERT_CARD_STYLES = {
+
+type OpenEvidence = (control: AuditControl, domainLabel: string) => void;
+
+/** SOP stage as rendered by the journey matrix and the SOP view. */
+type JourneyStage = {
+  id: string;
+  name: string;
+  description?: string;
+  controlIds: string[];
+  owner: { role: string; team: string; submits: string };
+};
+
+type JourneySop = { name?: string; purpose?: string; stages: JourneyStage[] };
+
+/** One stage of a case's evidence trail. */
+type JourneyTrailItem = {
+  stage: JourneyStage;
+  status: string;
+  submittedBy: { name: string; empId: string; location: string; role: string; team: string } | null;
+  submittedAt: string | null;
+  evidenceItems: EvidenceDocument[];
+  controlResults: Record<string, string>;
+};
+
+/** A case with its full stage-by-stage trail (the shape the snapshot and Fast-Tag builders produce). */
+type JourneyCase = Omit<JourneyCaseLike, 'trail'> & { trail: JourneyTrailItem[] };
+
+/** Open panel under the journey matrix: the full case trail, or one stage of it. */
+type CasePanel = { caseId: string; view: 'full' | 'stage'; stageIndex?: number };
+const AI_ALERT_CARD_STYLES: Record<string, { border: string; iconWrap: string; pill: string; pillText: string }> = {
   critical: {
     border: 'border-red-200 hover:border-red-300 hover:shadow-md',
     iconWrap: 'bg-red-600 text-white shadow-sm',
@@ -100,7 +136,7 @@ const OVERVIEW_AI_RAIL_COL = [
  * Light overview hero — mirrors dark “Summary + AI wall”:
  * left 2×2 metrics (wide), right narrow scrollable AI rail, shared row height at xl+.
  */
-const OverviewHeroRow = ({ summaryGrid, intelligencePanel }) => (
+const OverviewHeroRow = ({ summaryGrid, intelligencePanel }: { summaryGrid: React.ReactNode; intelligencePanel: React.ReactNode }) => (
   <div className={OVERVIEW_HERO_OUTER}>
     <div className={OVERVIEW_METRICS_COL}>{summaryGrid}</div>
     <div className={OVERVIEW_AI_RAIL_COL}>{intelligencePanel}</div>
@@ -120,7 +156,7 @@ const OPEN_FINDINGS_OTHER_SLATE = '#94a3b8';
  * Single donut slice: angles in radians, 0 = 3 o'clock, increasing = clockwise (Math.cos/sin).
  * Start path at outer edge; outer arc to end; line to inner; inner arc back.
  */
-const donutSlicePath = (cx, cy, rOuter, rInner, t0, t1) => {
+const donutSlicePath = (cx: number, cy: number, rOuter: number, rInner: number, t0: number, t1: number) => {
   const xo0 = cx + rOuter * Math.cos(t0);
   const yo0 = cy + rOuter * Math.sin(t0);
   const xo1 = cx + rOuter * Math.cos(t1);
@@ -145,7 +181,7 @@ const OPEN_FINDINGS_DONUT_VB = 160;
 /**
  * Proportions across `values` (same length as `colors`). Sizing is CSS-driven: use `className` for `w-*` / `h-*`.
  */
-const OpenFindingsDonut = ({ values, colors, className = '' }) => {
+const OpenFindingsDonut = ({ values, colors, className = '' }: { values: number[]; colors: string[]; className?: string }) => {
   const total = values.reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0) || 1;
   const s = OPEN_FINDINGS_DONUT_VB;
   const cx = s / 2;
@@ -165,7 +201,7 @@ const OpenFindingsDonut = ({ values, colors, className = '' }) => {
       acc.angle = t1;
       return acc;
     },
-    { angle: start, items: [] },
+    { angle: start, items: [] as { i: number; t0: number; t1: number }[] },
   );
   return (
     <svg
@@ -193,7 +229,13 @@ const OpenFindingsDonut = ({ values, colors, className = '' }) => {
  * One line per row: domain label with dot; equal-height row shells.
  * `rows[].key` must be unique (domain id or `open-findings-other-domains`).
  */
-const OpenFindingsLegend = ({ rows, noTruncate = false }) => (
+const OpenFindingsLegend = ({
+  rows,
+  noTruncate = false,
+}: {
+  rows: { key: string; color: string; value: React.ReactNode; name: React.ReactNode }[];
+  noTruncate?: boolean;
+}) => (
   <ul
     className="list-none flex min-h-0 w-full min-w-0 flex-1 flex-col justify-center gap-1 self-stretch overflow-y-auto overflow-x-hidden pl-2.5 sm:pl-3.5 sm:gap-1.5"
     aria-label="Critical open findings by domain"
@@ -456,7 +498,7 @@ const InternalAuditSummaryGrid = () => (
 );
 
 /** Severity → lucide icon inside the circular status disc on each finding card. */
-const severityIcon = (tone) =>
+const severityIcon = (tone: string) =>
   (tone === 'critical' ? AlertCircle
     : tone === 'high' ? AlertTriangle
     : tone === 'medium' ? Info
@@ -467,7 +509,7 @@ const severityIcon = (tone) =>
  *   pill (severity) · bold title (issue) · recommendation.
  * Ends with a severity summary bar (Critical / High / Medium / Monitor).
  */
-const AiAuditIntelligenceCard = ({ onDrillDown }) => (
+const AiAuditIntelligenceCard = ({ onDrillDown }: { onDrillDown: (domainId: string) => void }) => (
   <section
     className={`rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm sm:p-4 ${AI_INTELLIGENCE_PANEL_H}`}
   >
@@ -564,8 +606,8 @@ const AiAuditIntelligenceCard = ({ onDrillDown }) => (
 // Small UI helpers
 // ============================================================================
 
-const StatusBadge = ({ status }) => {
-  const map = {
+const StatusBadge = ({ status }: { status: string }) => {
+  const map: Record<string, { bg: string; fg: string; ring: string; label: string }> = {
     effective:        { bg: 'bg-emerald-50', fg: 'text-emerald-700', ring: 'ring-emerald-200', label: 'Effective' },
     'needs-attention':{ bg: 'bg-amber-50',   fg: 'text-amber-700',   ring: 'ring-amber-200',   label: 'Needs attention' },
     deficient:        { bg: 'bg-red-50',     fg: 'text-red-700',     ring: 'ring-red-200',     label: 'Deficient' },
@@ -578,8 +620,8 @@ const StatusBadge = ({ status }) => {
   );
 };
 
-const SeverityPill = ({ sev }) => {
-  const map = {
+const SeverityPill = ({ sev }: { sev: string }) => {
+  const map: Record<string, string> = {
     Critical: 'bg-red-50 text-red-700 ring-red-200',
     High:     'bg-orange-50 text-orange-700 ring-orange-200',
     Medium:   'bg-amber-50 text-amber-700 ring-amber-200',
@@ -592,7 +634,7 @@ const SeverityPill = ({ sev }) => {
   );
 };
 
-const ComplianceCell = ({ v }) => (
+const ComplianceCell = ({ v }: { v: number }) => (
   <span className={`font-semibold ${v >= 95 ? 'text-emerald-700' : v >= 90 ? 'text-amber-700' : 'text-red-700'}`}>
     {v}%
   </span>
@@ -602,7 +644,7 @@ const ComplianceCell = ({ v }) => (
 // OVERVIEW — small building blocks (risk pills, KPI tile, section header)
 // ============================================================================
 
-const RiskPill = ({ level, className = '' }) => {
+const RiskPill = ({ level, className = '' }: { level: string; className?: string }) => {
   const tone = D.RESIDUAL_RISK_TONE[level] || D.RESIDUAL_RISK_TONE.Low;
   return (
     <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ring-1 ${tone.bg} ${tone.text} ${tone.ring} ${className}`}>
@@ -613,7 +655,7 @@ const RiskPill = ({ level, className = '' }) => {
 };
 
 /** Relative intensity vs other domains (risk heatmap cells). */
-const domainRiskHeatTone = (value, max) => {
+const domainRiskHeatTone = (value: number, max: number) => {
   const r = max > 0 ? value / max : 0;
   if (r >= 0.55) return 'bg-red-100 text-red-900 ring-red-200';
   if (r >= 0.28) return 'bg-amber-100 text-amber-900 ring-amber-200';
@@ -621,14 +663,14 @@ const domainRiskHeatTone = (value, max) => {
 };
 
 /** Pass rate: lower = hotter (audit concern). */
-const domainPassHeatTone = (pct) => {
+const domainPassHeatTone = (pct: number) => {
   if (pct >= 95) return 'bg-emerald-50 text-emerald-900 ring-emerald-200';
   if (pct >= 90) return 'bg-amber-50 text-amber-900 ring-amber-200';
   return 'bg-red-50 text-red-900 ring-red-200';
 };
 
 /** Info (i) — `title` tooltip; use span, not <button> (forbidden inside the domain card <button>). */
-const DomainMetricHint = ({ text, className = '' }) => (
+const DomainMetricHint = ({ text, className = '' }: { text: string; className?: string }) => (
   <span
     className={`z-10 inline-flex cursor-default items-center justify-center rounded-sm p-0 leading-none text-current opacity-70 hover:opacity-100 hover:bg-slate-900/5 ${className}`}
     title={text}
@@ -644,7 +686,7 @@ const DomainMetricHint = ({ text, className = '' }) => (
  * One domain risk metric: label (centred) + value; (i) sits flush top-right of the label row
  * so it reads as part of the heading, not floating in empty space.
  */
-const DomainMetricTile = ({ toneCls, hint, label, value }) => (
+const DomainMetricTile = ({ toneCls, hint, label, value }: { toneCls: string; hint: string; label: React.ReactNode; value: React.ReactNode }) => (
   <div className={`relative min-w-0 rounded-md ring-1 px-0.5 py-0.5 ${toneCls}`}>
     <div className="relative pr-4 pt-px">
       <div className="px-0.5 text-center text-[11px] font-semibold leading-snug tracking-tight">
@@ -695,7 +737,16 @@ const ResidualRiskBanner = () => {
   );
 };
 
-const DomainProcessMappingSection = ({ extraRows = [] }) => (
+type DomainProcessMappingRow = {
+  id: string;
+  domain: string;
+  processes: number;
+  controls: number;
+  processCompliance: number;
+  domainCompliance: number;
+};
+
+const DomainProcessMappingSection = ({ extraRows = [] }: { extraRows?: DomainProcessMappingRow[] }) => (
   <section className="overflow-hidden rounded-lg bg-white ring-1 ring-slate-200">
     <div className="flex flex-col gap-1 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
@@ -717,7 +768,7 @@ const DomainProcessMappingSection = ({ extraRows = [] }) => (
           </tr>
         </thead>
         <tbody className="text-slate-800">
-          {[...D.DOMAIN_PROCESS_MAPPING_ROWS, ...extraRows].map((r) => (
+          {[...(D.DOMAIN_PROCESS_MAPPING_ROWS as DomainProcessMappingRow[]), ...extraRows].map((r) => (
             <tr key={r.id} className="border-t border-slate-100">
               <td className="max-w-[220px] truncate py-2 pr-3 font-medium" title={r.domain}>
                 {r.domain}
@@ -734,8 +785,8 @@ const DomainProcessMappingSection = ({ extraRows = [] }) => (
   </section>
 );
 
-const FindingsSummaryDrillSection = ({ onDrillDown }) => {
-  const [pick, setPick] = useState(null);
+const FindingsSummaryDrillSection = ({ onDrillDown }: { onDrillDown: (domainId: string) => void }) => {
+  const [pick, setPick] = useState<string | null>(null);
   const detail = pick ? D.DOMAIN_AUDIT_VIEW.find((d) => d.id === pick) : null;
   const stageHotspots =
     pick && detail
@@ -757,7 +808,9 @@ const FindingsSummaryDrillSection = ({ onDrillDown }) => {
               data={D.FINDINGS_SUMMARY_CHART_DATA}
               margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
               onDoubleClick={(state) => {
-                const id = state?.activePayload?.[0]?.payload?.domainId;
+                // recharts 3 no longer types `activePayload`; read it defensively exactly as before.
+                const legacy = state as { activePayload?: { payload?: { domainId?: string } }[] } | null;
+                const id = legacy?.activePayload?.[0]?.payload?.domainId;
                 if (id) setPick(id);
               }}
             >
@@ -833,6 +886,10 @@ const OverviewTab = ({
   onDrillDown,
   hasModern = false,
   fastTagModule = null,
+}: {
+  onDrillDown: (domainId: string) => void;
+  hasModern?: boolean;
+  fastTagModule?: IpaFastTagModule | null;
 }) => {
   const sortedDomains = useMemo(() => {
     const rows =
@@ -843,7 +900,7 @@ const OverviewTab = ({
       (a, b) => (b.violations * 10 + b.overdueRemediation) - (a.violations * 10 + a.overdueRemediation),
     );
   }, [hasModern, fastTagModule]);
-  const mappingExtraRows =
+  const mappingExtraRows: DomainProcessMappingRow[] =
     hasModern && fastTagModule ? [fastTagModule.getFastTagProcessMappingRow()] : [];
   const [cardsLoading, setCardsLoading] = useState(true);
 
@@ -852,7 +909,7 @@ const OverviewTab = ({
     return () => clearTimeout(timer);
   }, []);
 
-  const cardSeverity = (residualRisk) => (
+  const cardSeverity = (residualRisk: string) => (
     residualRisk === 'Critical' ? 'Critical'
     : residualRisk === 'High' ? 'High'
     : residualRisk === 'Medium' ? 'Medium'
@@ -924,10 +981,10 @@ const OverviewTab = ({
 // ============================================================================
 
 /** Health helper: aggregate controls attached to a stage */
-const aggregateStage = (stage, controls) => {
+const aggregateStage = (stage: JourneyStage, controls: AuditControl[]) => {
   const mapped = (stage.controlIds || [])
     .map((cid) => controls.find((c) => c.id === cid))
-    .filter(Boolean);
+    .filter((c): c is AuditControl => Boolean(c));
 
   const total      = mapped.length;
   const violations = mapped.reduce((s, c) => s + c.violations, 0);
@@ -941,8 +998,8 @@ const aggregateStage = (stage, controls) => {
   return { mapped, total, violations, exceptions, compliance, health };
 };
 
-const StageHealthPill = ({ health }) => {
-  const map = {
+const StageHealthPill = ({ health }: { health: string }) => {
+  const map: Record<string, { cls: string; label: string }> = {
     ok:        { cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200', label: 'Clean' },
     attention: { cls: 'bg-amber-50 text-amber-700 ring-amber-200',       label: 'Attention' },
     critical:  { cls: 'bg-red-50 text-red-700 ring-red-200',             label: 'Miss' },
@@ -961,15 +1018,21 @@ const SopProcessView = ({
   onOpenEvidence,
   domainLabel,
   getAuditorFocusForControl = D.getAuditorFocusForControl,
+}: {
+  sop: JourneySop;
+  controls: AuditControl[];
+  onOpenEvidence: OpenEvidence;
+  domainLabel: string;
+  getAuditorFocusForControl?: (control: AuditControl) => string;
 }) => {
   const hasModern = hasModernIpaFeatures(useIpaVersion());
   const stageAgg = useMemo(
     () => sop.stages.map((s) => ({ ...s, ...aggregateStage(s, controls) })),
     [sop, controls]
   );
-  const [expandedStageId, setExpandedStageId] = useState(null);
+  const [expandedStageId, setExpandedStageId] = useState<string | null>(null);
 
-  const healthSoft = (h) => (h === 'critical' ? 'bg-red-50/60' : h === 'attention' ? 'bg-amber-50/60' : 'bg-emerald-50/60');
+  const healthSoft = (h: string) => (h === 'critical' ? 'bg-red-50/60' : h === 'attention' ? 'bg-amber-50/60' : 'bg-emerald-50/60');
 
   const totalExceptions = stageAgg.reduce((s, st) => s + st.exceptions, 0);
   const totalViolations = stageAgg.reduce((s, st) => s + st.violations, 0);
@@ -1010,7 +1073,7 @@ const SopProcessView = ({
     [stageCount, missedStages, totalExceptions, totalViolations],
   );
 
-  const sopKpiItemsV2 = useMemo(() => {
+  const sopKpiItemsV2 = useMemo((): Scope3KpiItem[] => {
     const missPct =
       stageCount > 0 ? Math.round((missedStages / stageCount) * 1000) / 10 : 0;
 
@@ -1258,14 +1321,14 @@ const SopProcessView = ({
 // This is how the auditor satisfies "all controls cleared across all submitters"
 // ============================================================================
 
-const statusChipMap = {
+const statusChipMap: Record<string, { bg: string; fg: string; ring: string; label: string; icon: typeof CheckCircle2 }> = {
   accepted: { bg: 'bg-emerald-50', fg: 'text-emerald-700', ring: 'ring-emerald-200', label: 'Evidence accepted',  icon: CheckCircle2 },
   rejected: { bg: 'bg-red-50',     fg: 'text-red-700',     ring: 'ring-red-200',     label: 'Failed — rejected', icon: XCircle },
   pending:  { bg: 'bg-amber-50',   fg: 'text-amber-700',   ring: 'ring-amber-200',   label: 'Evidence pending',  icon: Clock },
   blocked:  { bg: 'bg-slate-50',   fg: 'text-slate-500',   ring: 'ring-slate-200',   label: 'Blocked — upstream',icon: MinusCircle },
 };
 
-const StageStatusChip = ({ status }) => {
+const StageStatusChip = ({ status }: { status: string }) => {
   const s = statusChipMap[status] || statusChipMap.pending;
   const Icon = s.icon;
   return (
@@ -1275,7 +1338,7 @@ const StageStatusChip = ({ status }) => {
   );
 };
 
-const Avatar = ({ name }) => {
+const Avatar = ({ name }: { name?: string }) => {
   if (!name) return (
     <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center ring-1 ring-slate-200">
       <UserRound className="w-3.5 h-3.5" />
@@ -1290,21 +1353,21 @@ const Avatar = ({ name }) => {
 };
 
 /** Matrix audit outcome: Completed | Exception (incl. pending / soft findings) | Critical */
-const getJourneyAuditCategory = (kase) => {
+const getJourneyAuditCategory = (kase: JourneyCaseLike) => {
   if (kase.overallStatus === 'failure') return 'critical';
   if (kase.overallStatus === 'pending') return 'exception';
   if (kase.journeyException) return 'exception';
   return 'compliant';
 };
 
-const getJourneyExceptionCellText = (kase, controlExceptionLabels) => {
+const getJourneyExceptionCellText = (kase: JourneyCaseLike, controlExceptionLabels?: Record<string, string>) => {
   if (kase.journeyException) return kase.journeyException;
   if (kase.overallStatus === 'compliant') return '—';
   const fs = kase.trail.find((t) => t.status === 'rejected' || t.status === 'pending');
   if (!fs) return '—';
   const hint =
-    (controlExceptionLabels && controlExceptionLabels[kase.failControlId]) ||
-    D.CONTROL_EXCEPTION_LABEL[kase.failControlId] ||
+    (controlExceptionLabels && controlExceptionLabels[kase.failControlId ?? '']) ||
+    D.CONTROL_EXCEPTION_LABEL[kase.failControlId ?? ''] ||
     kase.failControlId ||
     'Deviation';
   if (fs.status === 'pending') return `Awaiting: ${hint}`;
@@ -1312,13 +1375,23 @@ const getJourneyExceptionCellText = (kase, controlExceptionLabels) => {
 };
 
 /** One cell in the journey matrix — accepted/rejected cells open stage detail below */
-const JourneyStageCell = ({ status, stageName, onSelect, isSelected }) => {
+const JourneyStageCell = ({
+  status,
+  stageName,
+  onSelect,
+  isSelected,
+}: {
+  status: string;
+  stageName: string;
+  onSelect?: () => void;
+  isSelected: boolean;
+}) => {
   const title = `${stageName} — ${status}`;
   const clickable = (status === 'accepted' || status === 'rejected') && onSelect;
   const selectRing = isSelected ? 'ring-2 ring-indigo-500 ring-offset-1' : 'ring-1';
   const hoverRing = clickable && !isSelected ? 'hover:ring-2 hover:ring-indigo-300' : '';
 
-  const wrap = (cls, children) => {
+  const wrap = (cls: string, children: React.ReactNode) => {
     const className = `inline-flex h-8 w-8 items-center justify-center rounded-md ${selectRing} ${hoverRing} ${cls} ${clickable ? 'cursor-pointer' : ''}`;
     if (clickable) {
       return (
@@ -1328,7 +1401,7 @@ const JourneyStageCell = ({ status, stageName, onSelect, isSelected }) => {
           className={className}
           onClick={(e) => {
             e.stopPropagation();
-            onSelect();
+            onSelect?.();
           }}
           aria-pressed={isSelected}
         >
@@ -1373,9 +1446,18 @@ const JourneyStageDetailBlock = ({
   onOpenEvidence,
   embedded = false,
   onClose,
+}: {
+  kase: JourneyCase;
+  item: JourneyTrailItem;
+  idx: number;
+  controlsById: Record<string, AuditControl>;
+  domainLabel: string;
+  onOpenEvidence: OpenEvidence;
+  embedded?: boolean;
+  onClose?: () => void;
 }) => {
   const stageCtrlIds = item.stage.controlIds;
-  const statusRingMap = {
+  const statusRingMap: Record<string, string> = {
     accepted: 'ring-emerald-200 bg-white',
     rejected: 'ring-red-300 bg-red-50/30',
     pending: 'ring-amber-300 bg-amber-50/30',
@@ -1474,18 +1556,18 @@ const JourneyStageDetailBlock = ({
             {stageCtrlIds.map((cid) => {
               const ctrl = controlsById[cid];
               const result = item.controlResults[cid] || 'not-started';
-              const colors = {
+              const colors: Record<string, string> = {
                 pass: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
                 fail: 'bg-red-50 text-red-700 ring-red-200',
                 pending: 'bg-amber-50 text-amber-700 ring-amber-200',
                 'not-started': 'bg-slate-50 text-slate-500 ring-slate-200',
               };
-              const resultIcon = {
+              const resultIcon = ({
                 pass: <CheckCircle2 className="w-3 h-3" />,
                 fail: <XCircle className="w-3 h-3" />,
                 pending: <Clock className="w-3 h-3" />,
                 'not-started': <MinusCircle className="w-3 h-3" />,
-              }[result];
+              } as Record<string, React.ReactNode>)[result];
               return (
                 <button
                   key={cid}
@@ -1544,7 +1626,19 @@ const JourneyStageDetailBlock = ({
 };
 
 /** Full case trail — all SOP stages (issuance case column click). */
-export const JourneyFullCaseTrail = ({ kase, controlsById, domainLabel, onOpenEvidence, onClose }) => (
+export const JourneyFullCaseTrail = ({
+  kase,
+  controlsById,
+  domainLabel,
+  onOpenEvidence,
+  onClose,
+}: {
+  kase: JourneyCase;
+  controlsById: Record<string, AuditControl>;
+  domainLabel: string;
+  onOpenEvidence: OpenEvidence;
+  onClose?: () => void;
+}) => (
   <div>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -1620,8 +1714,8 @@ export const JourneyFullCaseTrail = ({ kase, controlsById, domainLabel, onOpenEv
   </div>
 );
 
-const JourneyAuditPill = ({ category }) => {
-  const map = {
+const JourneyAuditPill = ({ category }: { category: string }) => {
+  const map: Record<string, { cls: string; label: string }> = {
     compliant: { cls: 'bg-emerald-50 text-emerald-800 ring-emerald-200', label: 'Completed' },
     exception: { cls: 'bg-amber-50 text-amber-900 ring-amber-200',       label: 'Exception' },
     critical:  { cls: 'bg-red-50 text-red-800 ring-red-200',            label: 'Critical' },
@@ -1634,29 +1728,28 @@ const JourneyAuditPill = ({ category }) => {
   );
 };
 
-/**
- * @typedef {Object} CasesViewProps
- * @property {string} domainId
- * @property {{ stages: { id: string; name: string }[] }} sop
- * @property {object[]} cases
- * @property {{ singular: string; plural: string; entity: string }} entity
- * @property {string} domainLabel
- * @property {function} onOpenEvidence
- * @property {object[]} controls
- * @property {string} [journeyTitle]
- * @property {function} getStageHeader
- * @property {Record<string, string>} [controlExceptionLabels]
- * @property {boolean} [hideJourneyHeader]
- * @property {string} [emptyCasesMessage]
- * @property {string | null} [selectedCaseId]
- * @property {function} [onCaseRowSelect]
- * @property {number} [pageSize]
- * @property {function} [onPageChange]
- * @property {function} [formatCaseSubject]
- */
+type CasesViewProps<K extends JourneyCaseLike> = {
+  domainId: string;
+  sop: { stages: { id: string; name: string }[] };
+  /** Cases with full trails (stage owner, submitter, evidence, control results). */
+  cases: K[];
+  entity: { singular: string; plural: string; entity: string };
+  domainLabel: string;
+  onOpenEvidence: OpenEvidence;
+  controls: AuditControl[];
+  journeyTitle?: string;
+  getStageHeader?: (stage: { id: string; name: string }) => string;
+  controlExceptionLabels?: Record<string, string>;
+  hideJourneyHeader?: boolean;
+  emptyCasesMessage?: string;
+  selectedCaseId?: string | null;
+  onCaseRowSelect?: (kase: K) => void;
+  pageSize?: number;
+  onPageChange?: () => void;
+  formatCaseSubject?: (kase: K) => string;
+};
 
-/** @param {CasesViewProps} props */
-export const CasesView = ({
+export const CasesView = <K extends JourneyCaseLike>({
   domainId,
   sop,
   cases,
@@ -1674,44 +1767,48 @@ export const CasesView = ({
   pageSize,
   onPageChange,
   formatCaseSubject,
-}) => {
+}: CasesViewProps<K>) => {
   /** Panel below matrix: full case trail or single stage ({ caseId, view }). */
-  const [casePanel, setCasePanel] = useState(null);
+  const [casePanel, setCasePanel] = useState<CasePanel | null>(null);
   const [page, setPage] = useState(0);
   const controlsById = Object.fromEntries(controls.map((c) => [c.id, c]));
-  const journeyTitle = journeyTitleProp || D.JOURNEY_TITLE_BY_DOMAIN[domainId] || D.JOURNEY_TITLE_BY_DOMAIN.customer;
+  const journeyTitle = journeyTitleProp || D.JOURNEY_TITLE_BY_DOMAIN[domainId as ProcessAuditDomainId] || D.JOURNEY_TITLE_BY_DOMAIN.customer;
   const stageColSpan = 3 + (sop?.stages?.length || 0);
 
   const paginationEnabled = typeof pageSize === 'number' && pageSize > 0;
-  const totalPages = paginationEnabled ? Math.max(1, Math.ceil(cases.length / pageSize)) : 1;
+  const pageLen = pageSize ?? 0;
+  const totalPages = paginationEnabled ? Math.max(1, Math.ceil(cases.length / pageLen)) : 1;
 
-  useEffect(() => {
+  // Reset paging and the open panel when the case list changes (adjusted during render, not in an effect).
+  const [prevCases, setPrevCases] = useState(cases);
+  const [prevPageSize, setPrevPageSize] = useState(pageSize);
+  if (cases !== prevCases || pageSize !== prevPageSize) {
+    setPrevCases(cases);
+    setPrevPageSize(pageSize);
     setPage(0);
     setCasePanel(null);
-  }, [cases, pageSize]);
+  }
 
-  useEffect(() => {
-    if (page > totalPages - 1) setPage(Math.max(0, totalPages - 1));
-  }, [page, totalPages]);
+  if (page > totalPages - 1) setPage(Math.max(0, totalPages - 1));
 
   const paginatedCases = useMemo(() => {
     if (!paginationEnabled) return cases;
-    const start = page * pageSize;
-    return cases.slice(start, start + pageSize);
-  }, [cases, page, pageSize, paginationEnabled]);
+    const start = page * pageLen;
+    return cases.slice(start, start + pageLen);
+  }, [cases, page, pageLen, paginationEnabled]);
 
-  const rangeStart = cases.length === 0 ? 0 : paginationEnabled ? page * pageSize + 1 : 1;
+  const rangeStart = cases.length === 0 ? 0 : paginationEnabled ? page * pageLen + 1 : 1;
   const rangeEnd = paginationEnabled
-    ? Math.min(cases.length, (page + 1) * pageSize)
+    ? Math.min(cases.length, (page + 1) * pageLen)
     : cases.length;
 
-  const toggleFullCase = (caseId) => {
+  const toggleFullCase = (caseId: string) => {
     setCasePanel((prev) =>
       prev?.caseId === caseId && prev.view === 'full' ? null : { caseId, view: 'full' },
     );
   };
 
-  const toggleStageDetail = (caseId, stageIndex, status) => {
+  const toggleStageDetail = (caseId: string, stageIndex: number, status: string) => {
     if (status !== 'accepted' && status !== 'rejected') return;
     setCasePanel((prev) =>
       prev?.caseId === caseId && prev.view === 'stage' && prev.stageIndex === stageIndex
@@ -1754,17 +1851,19 @@ export const CasesView = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-          {paginatedCases.map((kase) => {
+          {paginatedCases.map((rowCase) => {
+            // Callers pass cases with full trails; the matrix only needs the minimal shape.
+            const kase = rowCase as JourneyCaseLike as JourneyCase;
             const panelOpen = casePanel?.caseId === kase.id;
-            const showFullTrail = panelOpen && casePanel.view === 'full';
+            const showFullTrail = panelOpen && casePanel?.view === 'full';
             const showStagePanel =
               panelOpen &&
-              casePanel.view === 'stage' &&
+              casePanel?.view === 'stage' &&
               (() => {
-                const item = kase.trail[casePanel.stageIndex];
+                const item = kase.trail[casePanel.stageIndex ?? -1];
                 return item && (item.status === 'accepted' || item.status === 'rejected');
               })();
-            const openItem = showStagePanel ? kase.trail[casePanel.stageIndex] : null;
+            const openItem = showStagePanel ? kase.trail[casePanel?.stageIndex ?? -1] : null;
             const auditCat = getJourneyAuditCategory(kase);
             const excText = getJourneyExceptionCellText(kase, controlExceptionLabels);
             const excBadge = auditCat !== 'compliant' && excText !== '—';
@@ -1779,7 +1878,7 @@ export const CasesView = ({
                   } ${onCaseRowSelect ? 'cursor-pointer' : ''}`}
                   onClick={
                     onCaseRowSelect
-                      ? () => onCaseRowSelect(kase)
+                      ? () => onCaseRowSelect(rowCase)
                       : undefined
                   }
                 >
@@ -1798,7 +1897,7 @@ export const CasesView = ({
                       </span>
                       <div className="min-w-0">
                         <div className="font-semibold leading-snug text-slate-900">
-                          {formatCaseSubject ? formatCaseSubject(kase) : kase.subject}
+                          {formatCaseSubject ? formatCaseSubject(rowCase) : kase.subject}
                         </div>
                         <div className="mt-0.5 font-mono text-[10px] text-slate-500">{kase.id}</div>
                         <div className="mt-0.5 line-clamp-1 text-[10px] text-slate-500">{kase.segment}</div>
@@ -1814,7 +1913,7 @@ export const CasesView = ({
                       <JourneyStageCell
                         status={t.status}
                         stageName={t.stage.name}
-                        isSelected={showStagePanel && casePanel.stageIndex === stageIdx}
+                        isSelected={!!showStagePanel && casePanel?.stageIndex === stageIdx}
                         onSelect={() => toggleStageDetail(kase.id, stageIdx, t.status)}
                       />
                     </td>
@@ -1844,11 +1943,11 @@ export const CasesView = ({
                           onOpenEvidence={onOpenEvidence}
                           onClose={() => setCasePanel(null)}
                         />
-                      ) : (
+                      ) : openItem && (
                         <JourneyStageDetailBlock
                           kase={kase}
                           item={openItem}
-                          idx={casePanel.stageIndex}
+                          idx={casePanel?.stageIndex ?? 0}
                           controlsById={controlsById}
                           domainLabel={domainLabel}
                           onOpenEvidence={onOpenEvidence}
@@ -2098,28 +2197,34 @@ export function DomainAuditWorkspace({
   const [caseStageFilter, setCaseStageFilter] = useState<string | null>(null);
   const [caseRegionFilter, setCaseRegionFilter] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!workspaceNavigate) return;
-    setView(workspaceNavigate.view);
-    if (workspaceNavigate.registerFilter) setFilter(workspaceNavigate.registerFilter);
-    if (workspaceNavigate.caseRegion !== undefined) {
-      setCaseRegionFilter(workspaceNavigate.caseRegion);
+  // Apply a navigation request when a new one arrives (adjusted during render, not in an effect).
+  const [prevWorkspaceNavigate, setPrevWorkspaceNavigate] = useState<typeof workspaceNavigate>(null);
+  if (workspaceNavigate !== prevWorkspaceNavigate) {
+    setPrevWorkspaceNavigate(workspaceNavigate);
+    if (workspaceNavigate) {
+      setView(workspaceNavigate.view);
+      if (workspaceNavigate.registerFilter) setFilter(workspaceNavigate.registerFilter);
+      if (workspaceNavigate.caseRegion !== undefined) {
+        setCaseRegionFilter(workspaceNavigate.caseRegion);
+      }
+      if (workspaceNavigate.caseStage !== undefined) {
+        setCaseStageFilter(workspaceNavigate.caseStage);
+      }
+      if (workspaceNavigate.controlId) {
+        setQuery(workspaceNavigate.controlId);
+      }
     }
-    if (workspaceNavigate.caseStage !== undefined) {
-      setCaseStageFilter(workspaceNavigate.caseStage);
-    }
-    if (workspaceNavigate.controlId) {
-      setQuery(workspaceNavigate.controlId);
-    }
-    onWorkspaceNavigateHandled?.();
-  }, [workspaceNavigate, onWorkspaceNavigateHandled]);
+  }
 
   useEffect(() => {
-    if (view !== 'cases') {
-      setCaseStageFilter(null);
-      setCaseRegionFilter(null);
-    }
-  }, [view]);
+    if (workspaceNavigate) onWorkspaceNavigateHandled?.();
+  }, [workspaceNavigate, onWorkspaceNavigateHandled]);
+
+  // Case filters only apply on the cases view.
+  if (view !== 'cases' && (caseStageFilter !== null || caseRegionFilter !== null)) {
+    setCaseStageFilter(null);
+    setCaseRegionFilter(null);
+  }
 
   const tabBarCtx = useMemo<DomainWorkspaceTabBarContext>(
     () => ({ caseStageFilter, setCaseStageFilter, caseRegionFilter, setCaseRegionFilter }),
@@ -2127,7 +2232,7 @@ export function DomainAuditWorkspace({
   );
 
   const filteredCases = useMemo(() => {
-    let rows = cases;
+    let rows = cases as JourneyCaseLike[];
     if (caseRegionFilter && caseRegionResolver) {
       rows = rows.filter((kase) => caseRegionResolver(kase) === caseRegionFilter);
     }
@@ -2245,7 +2350,7 @@ export function DomainAuditWorkspace({
             <CasesView
               key={`${caseStageFilter ?? 'all'}-${caseRegionFilter ?? 'all'}`}
               domainId={domainId}
-              sop={sop}
+              sop={sop as JourneySop}
               cases={filteredCases}
               entity={entity}
               domainLabel={domainLabel}
@@ -2271,7 +2376,7 @@ export function DomainAuditWorkspace({
         sop
           ? (
             <SopProcessView
-              sop={sop}
+              sop={sop as JourneySop}
               controls={controls}
               onOpenEvidence={onOpenEvidence}
               domainLabel={domainLabel}
@@ -2477,11 +2582,13 @@ export function DomainAuditWorkspace({
   );
 };
 
-const DomainTab = ({ domainId, onOpenEvidence }) => {
+const DomainTab = ({ domainId: tabId, onOpenEvidence }: { domainId: ProcessAuditTabId; onOpenEvidence: OpenEvidence }) => {
+  const domainId = tabId as ProcessAuditDomainId;
   const ipaVersion = useIpaVersion();
   const hasModern = hasModernIpaFeatures(ipaVersion);
   const hasV3Journey = hasV3JourneyCommandCenter(ipaVersion);
-  const domain = D.DOMAINS.find((d) => d.id === domainId);
+  // DomainTab is only mounted for ids taken from D.DOMAINS, so the lookup always succeeds.
+  const domain = D.DOMAINS.find((d) => d.id === domainId)!;
   const sop = D.SOP_BY_DOMAIN[domainId];
   const entity = D.CASE_ENTITY[domainId] || { singular: 'Case', plural: 'Cases', entity: 'case' };
   const journeyStageFilterOptions = useMemo(
@@ -2570,7 +2677,7 @@ const DomainTab = ({ domainId, onOpenEvidence }) => {
 // EVIDENCE DRAWER — opens only on demand
 // ============================================================================
 
-const EvidenceDrawer = ({ open, evidence, onClose }) => {
+const EvidenceDrawer = ({ open, evidence, onClose }: { open: boolean; evidence: EvidenceBundle | null; onClose: () => void }) => {
   if (!open || !evidence) return null;
   const {
     control: c, domainLabel, lastTested, tester, testingSteps, exceptionLog,
@@ -2687,9 +2794,12 @@ const EvidenceDrawer = ({ open, evidence, onClose }) => {
                 Representative cases showing the stage where this control fired, the person who submitted evidence, and the result for this specific control on that case.
               </p>
               <div className="space-y-2">
-                {sampleCaseTrails.map(({ kase, hit }, i) => {
+                {sampleCaseTrails.map((ref, i) => {
+                  // The snapshot hands over full case objects; CaseTrailRef only declares a subset.
+                  const kase = ref.kase as unknown as JourneyCase & { opened?: string };
+                  const hit = ref.hit as unknown as JourneyTrailItem;
                   const result = hit.controlResults[c.id] || 'not-started';
-                  const resMap = {
+                  const resMap: Record<string, { bg: string; fg: string; ring: string; label: string; icon: typeof CheckCircle2 }> = {
                     pass:   { bg: 'bg-emerald-50', fg: 'text-emerald-700', ring: 'ring-emerald-200', label: 'Passed',  icon: CheckCircle2 },
                     fail:   { bg: 'bg-red-50',     fg: 'text-red-700',     ring: 'ring-red-200',     label: 'Failed',  icon: XCircle },
                     pending:{ bg: 'bg-amber-50',   fg: 'text-amber-700',   ring: 'ring-amber-200',   label: 'Pending', icon: Clock },
@@ -2962,7 +3072,7 @@ export default function ProcessAuditDashboard() {
                   ? null
                   : d.id === 'fast-tag'
                     ? (fastTagModule?.FASTAG_CONTROL_COUNT ?? 0)
-                    : (D.CONTROLS_BY_DOMAIN[d.id as ProcessAuditTabId] || []).length;
+                    : (D.CONTROLS_BY_DOMAIN[d.id as ProcessAuditDomainId] || []).length;
               return (
                 <button
                   key={d.id}
@@ -3044,7 +3154,7 @@ export default function ProcessAuditDashboard() {
               <FastTagAuditDashboard onOpenEvidence={openEvidence} />
             ) : activeTab === 'overview' ? (
               <OverviewTab
-                onDrillDown={(id) => setActiveTab(id)}
+                onDrillDown={(id) => setActiveTab(id as ProcessAuditDashboardTab)}
                 hasModern={hasModern}
                 fastTagModule={fastTagModule}
               />

@@ -172,19 +172,29 @@ export function PacNoteApprovalsClassic({
 
   const todayStart = useMemo(() => startOfToday(), []);
 
+  const isBlockedIntent =
+    !!ormCrossNav && ormCrossNav.target === 'pacNoteApprovals' && ormCrossNav.preset === 'blocked';
+
+  // Apply the cross-nav preset when a new intent arrives (adjusted during render, not in an effect).
+  const [prevOrmCrossNav, setPrevOrmCrossNav] = useState<typeof ormCrossNav>(null);
+  if (ormCrossNav !== prevOrmCrossNav) {
+    setPrevOrmCrossNav(ormCrossNav);
+    if (isBlockedIntent) setBlockedOnly(true);
+  }
+
   useEffect(() => {
-    if (!ormCrossNav || ormCrossNav.target !== 'pacNoteApprovals' || ormCrossNav.preset !== 'blocked') return;
-    setBlockedOnly(true);
-    consumeOrmCrossNav?.();
-  }, [ormCrossNav, consumeOrmCrossNav]);
+    if (isBlockedIntent) consumeOrmCrossNav?.();
+  }, [isBlockedIntent, ormCrossNav, consumeOrmCrossNav]);
 
   const demo = useOriDemoHints();
 
-  useEffect(() => {
-    const id = demo?.forcedPacNoteId;
-    if (!id) return;
-    setSelectedId(id);
-  }, [demo?.forcedPacNoteId, demo?.step]);
+  // Select the demo's forced PAC note when the demo step changes (adjusted during render, not in an effect).
+  const demoSelectKey = JSON.stringify([demo?.forcedPacNoteId ?? null, demo?.step ?? null]);
+  const [prevDemoSelectKey, setPrevDemoSelectKey] = useState<string | null>(null);
+  if (demoSelectKey !== prevDemoSelectKey) {
+    setPrevDemoSelectKey(demoSelectKey);
+    if (demo?.forcedPacNoteId) setSelectedId(demo.forcedPacNoteId);
+  }
 
   useEffect(() => {
     if (!demo?.scrollPacBlocking || !selectedId) return;
@@ -252,16 +262,18 @@ export function PacNoteApprovalsClassic({
     nBlock === 0 &&
     (selected.status === PENDING || selected.status === 'conditional_approval');
 
-  useEffect(() => {
-    if (selectedId && !pacNotes.some((p) => p.pac_note_id === selectedId)) setSelectedId(null);
-  }, [selectedId]);
+  // Drop a selection that is no longer in the list (adjusted during render, not in an effect).
+  if (selectedId && !pacNotes.some((p) => p.pac_note_id === selectedId)) setSelectedId(null);
 
-  useEffect(() => {
+  // Reset the action drafts when the selection changes.
+  const [prevSelectedId, setPrevSelectedId] = useState(selectedId);
+  if (selectedId !== prevSelectedId) {
+    setPrevSelectedId(selectedId);
     setCondOpen(false);
     setCondText('');
     setRetOpen(false);
     setRetText('');
-  }, [selectedId]);
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

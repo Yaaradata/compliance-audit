@@ -102,6 +102,13 @@ function KriSparklineSvg({
   );
 }
 
+/** Latest KRI observation time (module data), falling back to load time when there are none. */
+const KRI_REF_TS = (() => {
+  let m = 0;
+  for (const o of kriObservations) m = Math.max(m, new Date(o.as_of_ts).getTime());
+  return m || Date.now();
+})();
+
 export function KriMonitoringClassic({ openDrawer, drillFromDrawer }: { openDrawer: OpenDrawer; drillFromDrawer: DrillFromDrawer }) {
   const demo = useOriDemoHints();
 
@@ -113,11 +120,7 @@ export function KriMonitoringClassic({ openDrawer, drillFromDrawer }: { openDraw
     return () => window.clearTimeout(t);
   }, [demo?.scrollToKriId, demo?.step]);
 
-  const refTs = useMemo(() => {
-    let m = 0;
-    for (const o of kriObservations) m = Math.max(m, new Date(o.as_of_ts).getTime());
-    return m || Date.now();
-  }, []);
+  const refTs = KRI_REF_TS;
 
   const fourWeekMs = 28 * 86400000;
 
