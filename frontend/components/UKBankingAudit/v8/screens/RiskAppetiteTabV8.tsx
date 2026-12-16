@@ -30,26 +30,6 @@ function StatusChip({ status }: { status: RatingColour }) {
   );
 }
 
-/** Six-month line. One colour, no axes: the table beside it carries the numbers. */
-function Sparkline({ row }: { row: RamRow }) {
-  const width = 76;
-  const height = 22;
-  const values = row.series.map((s) => s.value);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const x = (i: number) => (values.length < 2 ? width / 2 : 3 + (i * (width - 6)) / (values.length - 1));
-  const y = (v: number) => (max === min ? height / 2 : 3 + ((max - v) * (height - 6)) / (max - min));
-  const points = values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
-  const summary = row.series.map((s) => `${s.period}: ${s.value.toLocaleString("en-GB")}`).join(", ");
-  return (
-    <svg width={width} height={height} role="img" aria-label={`${row.name}. ${summary}`} className="block">
-      <title>{summary}</title>
-      <polyline points={points} fill="none" stroke="#475569" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={x(values.length - 1)} cy={y(values[values.length - 1])} r="2.5" fill="#1e293b" />
-    </svg>
-  );
-}
-
 /** Risk appetite: actual values against limit and tolerance, with the path back to green. */
 export function RiskAppetiteTabV8() {
   const { data } = useRiskState();
@@ -251,7 +231,7 @@ export function RiskAppetiteTabV8() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-left text-[12.5px]">
+          <table className="w-full min-w-[820px] text-left text-[12.5px]">
             <thead>
               <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 <th scope="col" className="py-2 pr-3">Metric</th>
@@ -261,14 +241,11 @@ export function RiskAppetiteTabV8() {
                 <th scope="col" className="pr-3 text-right">Value</th>
                 <th scope="col" className="pr-3 text-right">Limit</th>
                 <th scope="col" className="pr-3 text-right">Tolerance</th>
-                <th scope="col" className="pr-3">Status</th>
-                <th scope="col" className="pr-3">Trend</th>
-                <th scope="col">6 months</th>
+                <th scope="col">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {visible.map((row) => {
-                const trend = TREND[row.trend];
                 return (
                   <tr key={row.id} className="align-middle">
                     <td className="py-2 pr-3">
@@ -292,13 +269,7 @@ export function RiskAppetiteTabV8() {
                     <td className="pr-3 text-right font-semibold text-slate-900">{row.valueText}</td>
                     <td className="pr-3 text-right text-slate-600">{row.limitText}</td>
                     <td className="pr-3 text-right text-slate-600">{row.toleranceText}</td>
-                    <td className="pr-3"><StatusChip status={row.status} /></td>
-                    <td className="pr-3">
-                      <span title={trend.label} className={`whitespace-nowrap text-[11.5px] font-bold ${trend.className}`}>
-                        {MOVE[row.move]} {trend.label.toLowerCase()}
-                      </span>
-                    </td>
-                    <td><Sparkline row={row} /></td>
+                    <td><StatusChip status={row.status} /></td>
                   </tr>
                 );
               })}
