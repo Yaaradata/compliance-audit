@@ -35,8 +35,8 @@ describe("top-line summary", () => {
   it("covers posture, reds, controls, incidents and horizon", () => {
     const all = sentences.map((s) => s.text).join(" ");
     assert.match(all, /Firm risk posture is RED, unchanged from Oct, driven by Cyber & Information Security/);
-    assert.match(all, /2 risk appetite metrics are out of tolerance: Critical vulnerabilities open \(3 open vs tolerance 2 open\)/);
-    assert.match(all, /Critical controls are 94% effective, down from 96%; the lowest is Fraud & Financial Crime at 85%/);
+    assert.match(all, /2 risk appetite metrics are out of tolerance: Critical vulnerabilities open \(3 open · limit 0 · tolerance 2\)/);
+    assert.match(all, /Critical controls are 93% effective, down from 94%; the lowest is Cyber & Information Security at 80%/);
     assert.match(all, /1 Sev-1 incident and 2 Sev-2 incidents are open or new this month/);
     assert.match(all, /On the horizon: Google Cloud London region outage disrupts banks/);
   });
@@ -51,7 +51,7 @@ describe("top-line summary", () => {
   it("follows local re-rates", () => {
     linkIncidentToControl({ incidentId: "INC-2026-040", controlId: "AML-C005", controlWorked: "failed" }, "2026-11-05T10:00:00.000Z");
     const text = buildTopLineSummary(NOV, getRiskState().data).map((s) => s.text).join(" ");
-    assert.match(text, /93% effective/);
+    assert.match(text, /91% effective/);
     assert.match(text, /Fraud & Financial Crime and Cyber|Cyber & Information Security and Fraud/);
   });
 });
@@ -65,10 +65,10 @@ describe("top-line tiles", () => {
   };
 
   it("shows one figure per tile, matching the Board View", () => {
-    assert.deepEqual(tiles.map((t) => t.value), ["RED", "2 metrics", "94%", "1 Sev-1 · 2 Sev-2", "2 industry events"]);
+    assert.deepEqual(tiles.map((t) => t.value), ["RED", "2 metrics", "93%", "1 Sev-1 · 2 Sev-2", "2 industry events"]);
     assert.equal(tile("firm").note, "Same as Oct · Cyber & Information Security");
     assert.equal(tile("appetite").note, "Worst: Critical vulnerabilities open");
-    assert.equal(tile("controls").note, "Down from 96%");
+    assert.equal(tile("controls").note, "Down from 94%");
     assert.equal(tile("controls").value, `${buildControlStrip(NOV).pct}%`);
   });
 
@@ -97,7 +97,7 @@ describe("top-line tiles", () => {
   it("follows local re-rates", () => {
     linkIncidentToControl({ incidentId: "INC-2026-040", controlId: "AML-C005", controlWorked: "failed" }, "2026-11-05T10:00:00.000Z");
     const after = buildTopLineTiles(NOV, getRiskState().data);
-    assert.equal(after.find((t) => t.id === "controls")?.value, "93%");
+    assert.equal(after.find((t) => t.id === "controls")?.value, "91%");
     assert.match(after.find((t) => t.id === "firm")?.note ?? "", /2 categories/);
   });
 });
@@ -132,7 +132,7 @@ describe("CRO report", () => {
     assert.equal(report.appetite.length, 8);
     assert.equal(report.appetite[0].colour, "red");
     const kyc = report.appetite.find((a) => a.id === "RAM-FC-02");
-    assert.equal(kyc?.path, "31 Oct 2026 (overdue)");
+    assert.equal(kyc?.path, "31 Mar 2027");
     assert.equal(kyc?.committee, "Delay accepted by Board Risk Committee, 12 Oct 2026");
     assert.equal(kyc?.response, "Stand up a dedicated refresh team");
     assert.ok(report.appetite.every((a) => a.response), "every metric outside appetite has a proposed action");
@@ -140,7 +140,7 @@ describe("CRO report", () => {
 
   it("states what the committee is asked to decide or note", () => {
     assert.ok(report.matters.length > 0 && report.matters.length <= 5);
-    assert.match(report.matters[0], /^Note: KYC refresh backlog on high-risk relationships is past its 31 Oct 2026 target/);
+    assert.match(report.matters[0], /^Review: the plan for Mean time to patch critical vulnerabilities was sent back/);
     assert.ok(report.matters.some((m) => m.startsWith("Review: the plan for Mean time to patch")));
     assert.ok(report.matters.some((m) => m.startsWith("Decide: ")));
   });
@@ -157,11 +157,13 @@ describe("CRO report", () => {
     assert.equal(report.asOfText, "5 Nov 2026");
   });
 
-  it("shows all three horizon groups and no Sev-3 or unverified item", () => {
-    assert.ok(report.horizon.regulatory.some((r) => r.title === "Barclays Bank PLC"));
-    assert.ok(report.horizon.regulatory.some((r) => r.title === "Monzo Bank Limited"));
+  it("shows the four horizon groups from Horizon Scanning, with no internal detection or unverified item", () => {
+    assert.ok(report.horizon.regulatory.some((r) => r.title === "FCA enforcement: Barclays Bank PLC"));
+    assert.ok(report.horizon.regulatory.some((r) => r.title === "FCA enforcement: Monzo Bank Limited"));
     assert.ok(!report.horizon.regulatory.some((r) => r.title === "Green Without Evidence"));
+    assert.ok(report.horizon.regulatory.every((r) => r.kind === "Regulatory change"));
     assert.equal(report.horizon.industry.length, 2);
+    assert.equal(report.horizon.competition.length, 4);
     assert.equal(report.horizon.emerging.length, 2);
     assert.ok(!report.incidents.some((i) => i.severity === "Sev3"));
     assert.doesNotMatch(JSON.stringify(report.horizon), /Metro/);
@@ -214,7 +216,7 @@ describe("report stays in sync with the dashboard", () => {
   it("follows an incident re-rate everywhere", () => {
     linkIncidentToControl({ incidentId: "INC-2026-040", controlId: "AML-C005", controlWorked: "failed" }, "2026-11-05T10:00:00.000Z");
     const current = report();
-    assert.equal(current.controlsPct, 93);
+    assert.equal(current.controlsPct, 91);
     assert.equal(current.ratings.find((r) => r.id === "fincrime")?.colour, "red");
     assert.ok(current.drivers.includes("Fraud & Financial Crime"));
   });

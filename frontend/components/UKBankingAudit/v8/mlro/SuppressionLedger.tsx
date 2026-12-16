@@ -1,5 +1,6 @@
 "use client";
 
+import { displayDate } from "@/lib/ukbankingaudit/v8/alignedFormat";
 import { useMemo } from "react";
 import { ClaimLine } from "@/components/UKBankingAudit/v8/ClaimLine";
 import { formatConsequence } from "@/lib/ukbankingaudit/v8/precedentCorpus";
@@ -123,7 +124,7 @@ function SuppressionHero({ change, onOpenEvidence }: { change: UkRuleConfigChang
         <div className="mt-3 rounded-lg border border-slate-300 bg-slate-50 p-3">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Precedent</div>
           <ClaimLine derivation="RULE" evidenceRef="PREC-NATWEST-2021" onOpenEvidence={onOpenEvidence}>
-            {natWest.regulator} · {natWest.noticeDate} · {formatConsequence(natWest)} ·{" "}
+            {natWest.regulator} · {displayDate(natWest.noticeDate)} · {formatConsequence(natWest)} ·{" "}
             {natWest.admissionPosture.toUpperCase()} — {natWest.mechanism}
           </ClaimLine>
         </div>

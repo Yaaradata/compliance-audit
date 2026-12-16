@@ -204,6 +204,7 @@ export default function CycleItemIntakePage() {
 
   useEffect(() => {
     if (!cycleId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- checks cloud connection status via the API; resets flags when there is no cycle
       setAwsConnected(false);
       setAwsConnectionChecked(true);
       return;

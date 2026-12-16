@@ -140,3 +140,13 @@ Every panel names its feed (`SOURCES` and `PANEL_SOURCES` in `boardStore.ts`; ea
 | Retaliation cases (culture card) | No connected source produces it |
 | Per-agent checks this week (agent drawer) | Replaced by the one weekly count from the activity log |
 | Live, parallel-cohort and challenger wording | Tuning and detection figures are backtests on historical data |
+
+## Risk profile pass (Cyrille / reviewer list) — registers.ts, riskProfile.ts
+
+- **Dates.** Ratings, metrics and control results as at 30 Sep 2026; prior period 31 Aug 2026; events, clocks and actions to 27 Oct 2026 (the restriction breach is day 1 on 27 Oct). Due/overdue is computed against 27 Oct; the horizon timeline marks 30 Sep, never the browser clock.
+- **Level-1 taxonomy (10, set by the firm, v4, Board 11 Mar 2026).** Each of the 12 appetite metrics sits under one Level-1 risk.
+- **Level-1 rule.** RED if any metric red, ≥ 2 critical controls not effective, or a Sev-1 open; AMBER if any metric amber/unconfirmed, any critical control not fully effective, or a Sev-2 open. **Firm rule.** RED if ≥ 2 Level-1 RED; AMBER if 1 RED or ≥ 3 AMBER.
+- **Result.** 30 Sep: 1 RED (Financial crime) · 5 AMBER (Regulatory compliance, Fraud, Credit, Conduct, Op res & cyber) · 4 GREEN → firm AMBER. 31 Aug: 1 RED · 2 AMBER · 7 GREEN → firm AMBER.
+- **Key controls (44: 29 critical, 15 secondary).** Critical effective 16 of 29 (55%), 31 Aug 21 of 29 (72%). An effective/partial result with an overdue test counts as not tested. The roll-up below the 12 now derives from the register: 38 supporting metrics + 44 controls = 82; 18 off track; 7 not effective.
+- **Incidents (8).** Sev-1 1 · Sev-2 3 · Sev-3 2 · Sev-4 2; board views show Sev-1/2 only.
+- **Data fixes.** Lending metric is now vs plan to date (£2.9bn of £3.0bn, 97%; amber < 92%, limit < 85%). Temporary 25% high-LTV limit dated 2 Mar 2026, expired 2 Sep (20% applies at 30 Sep). Critical security finding opened 22 Aug (39 days at 30 Sep). Detection series Apr–Sep. Screening owned by SMF17. Status vs 31 Aug replaces "status at last board" (3 changes + 1 new). Attestation record covers all 9 metric owners (108 owner-months).

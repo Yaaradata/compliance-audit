@@ -23,12 +23,18 @@ import { FigureRegistry, HeadlineBar, PageSources } from "./present";
 import { renderSection } from "./sections";
 import { focus } from "./ui";
 import { StatusCells } from "./visuals";
+import { firmTrend } from "@/lib/ukboard/v2/riskProfile";
+import { LEVEL1 } from "@/lib/ukboard/v2/registers";
 
 const SEARCH_ITEMS: { label: string; hint: string; key: DrawerKey }[] = [
-  ...METRICS.map((m) => ({ label: m.name, hint: `Measure · ${m.owner}`, key: `metric:${m.unitId}` })),
-  { label: "Savings growth vs crime checks", hint: "Decision 1", key: "decision:1" },
-  { label: "Restriction breach: reportable", hint: "Decision 2", key: "decision:2" },
-  { label: "Issue removed from board pack", hint: "Decision 3", key: "decision:3" },
+  ...LEVEL1.map((r) => ({ label: r.name, hint: "Level-1 risk", key: `l1:${r.id}` })),
+  ...METRICS.map((m) => ({ label: m.name, hint: `Appetite metric · ${m.owner}`, key: `metric:${m.unitId}` })),
+  { label: "Savings growth vs crime checks", hint: "Board call D1", key: "call:D1" },
+  { label: "First-time-buyer high-LTV limit", hint: "Board call D2", key: "call:D2" },
+  { label: "Item removed from the board pack", hint: "Board call D3", key: "call:D3" },
+  { label: "Restriction breach", hint: "Reportable event", key: "decision:2" },
+  { label: "Committee pack", hint: "Five pages", key: "pack" },
+  { label: "Rules and taxonomy", hint: "Configuration", key: "config" },
   ...OWNER_ROLES.map((o) => ({ label: o.role, hint: "Risk owner", key: `owner:${o.role}` })),
   ...AGENTS.map((a) => ({ label: a.name, hint: "AI agent", key: `agent:${a.id}` })),
 ];
@@ -163,6 +169,7 @@ function Page() {
   const view = PERSONA_VIEWS[state.persona];
   const tab = view.tabs.find((t) => t.id === state.tab) ?? view.tabs[0];
   const headline = headlineOf(state.persona, tab.id, waitingDraftCount(state.session.drafts));
+  const firm = firmTrend();
   useEffect(() => {
     if (process.env.NODE_ENV === "development") installAudit(dispatch);
   }, [dispatch]);
@@ -176,15 +183,17 @@ function Page() {
   );
   return (
     <DrawerContext.Provider value={api}>
-      <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
+      <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased print:bg-white">
+        <div className={key?.startsWith("pack") ? "print:hidden" : undefined}>
         <Header onOpen={open} onPersona={onPersona} />
         <main key={`${state.persona}-${tab.id}-${state.epoch}`} className={`mx-auto max-w-[1440px] px-6 py-4 ${tab.compact ? "space-y-3" : "space-y-4"}`}>
-          {headline ? <HeadlineBar status={headline.status} line={headline.line} ask={headline.ask} right={<StatusCells />} /> : null}
+          {headline ? <HeadlineBar posture={firm.now.rating} postureNote={`${firm.was} · ${firm.counts}`} line={headline.line} ask={headline.ask} right={<StatusCells />} /> : null}
           <FigureRegistry tab={`${state.persona}-${tab.id}`}>
             <TabBody tab={tab} />
           </FigureRegistry>
           <PageSources text={PAGE_SOURCES} />
         </main>
+        </div>
         {key ? <BoardDrawer key={`${key}-${state.persona}`} drawerKey={key} onClose={close} /> : null}
       </div>
     </DrawerContext.Provider>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   controlInstancesForControl,
   getControl,
@@ -29,7 +29,7 @@ export function PopulationTesting({
   const instances = ctrl ? controlInstancesForControl(ctrl.control_id) : [];
 
   // Cluster exceptions by root cause cluster
-  const clusters = useMemo(() => {
+  const clusters = (() => {
     const map = new Map<string, { label: string; severity: string; cis: typeof instances; exceptionIds: string[] }>();
     instances.forEach((ci) => {
       if (!ci.exception_id) return;
@@ -44,7 +44,7 @@ export function PopulationTesting({
       if (ex) cur.exceptionIds.push(ex.exception_id);
     });
     return Array.from(map.entries());
-  }, [instances]);
+  })();
 
   const [filterCluster, setFilterCluster] = useState<string | null>(null);
   const filteredCIs = filterCluster

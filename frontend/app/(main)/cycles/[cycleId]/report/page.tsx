@@ -182,6 +182,7 @@ export default function CycleReportPage() {
     }
   }, [cycleId]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
   useEffect(() => { loadReports(); }, [loadReports]);
 
   const handleCreateReport = async () => {

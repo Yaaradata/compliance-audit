@@ -82,6 +82,8 @@ export default function IndianBankingAuditApp({
   const [demoMode, setDemoMode] = useState(false);
   const [demoStep, setDemoStep] = useState(1);
   const [personaOpenRequested, setPersonaOpenRequested] = useState(false);
+  /** Time the current demo step was entered; drives the 30-day incident filter. */
+  const [demoStepStartedAt, setDemoStepStartedAt] = useState(0);
 
   const exitDemo = useCallback(() => {
     setDemoMode(false);
@@ -92,6 +94,34 @@ export default function IndianBankingAuditApp({
     setActivePersonaState('cro');
     setActiveScreen('riskPosture');
   }, [setActiveScreen]);
+
+  /** Applies a guided-demo step's persona, screen, RCA and drawer state (run from the handlers that change step). */
+  const applyDemoStep = (step: number) => {
+    setDemoStepStartedAt(Date.now());
+    const cfg = DEMO_STEPS[step - 1];
+    if (!cfg) return;
+    setActivePersonaState(cfg.persona);
+    setActiveScreen(cfg.screen as ScreenCode);
+    if (step === 5 || step === 7) {
+      setSelectedRcaId(DEMO_STORY.rcaId);
+    } else if (step !== 6) {
+      setSelectedRcaId(null);
+    }
+    if (step !== 4) {
+      setDrawer(initialDrawer());
+    }
+  };
+
+  const startDemo = () => {
+    setDemoMode(true);
+    applyDemoStep(demoStep);
+  };
+
+  const goToDemoStep = (step: number) => {
+    if (step === demoStep) return;
+    setDemoStep(step);
+    applyDemoStep(step);
+  };
 
   const consumeOrmCrossNav = useCallback(() => setOrmCrossNav(null), []);
 
@@ -173,19 +203,18 @@ export default function IndianBankingAuditApp({
     });
   }, []);
 
-  useEffect(() => {
-    if (activeScreen === 'populationTesting' && !selectedTestId && testExecutions.length) {
-      setSelectedTestId(testExecutions[0].test_id);
-    }
-  }, [activeScreen, selectedControlId, selectedTestId]);
+  // Adjust state during render (not in an effect) when the screen changes.
+  if (activeScreen === 'populationTesting' && !selectedTestId && testExecutions.length) {
+    setSelectedTestId(testExecutions[0].test_id);
+  }
 
-  useEffect(() => {
-    if (activeScreen !== 'rcaWorkspace' && !demoMode) setSelectedRcaId(null);
-  }, [activeScreen, demoMode]);
+  if (activeScreen !== 'rcaWorkspace' && !demoMode && selectedRcaId !== null) {
+    setSelectedRcaId(null);
+  }
 
   const demoHints: OriDemoUiHints | null = useMemo(() => {
     if (!demoMode) return null;
-    const minTs = Date.now() - 30 * 86400000;
+    const minTs = demoStepStartedAt - 30 * 86400000;
     return {
       step: demoStep,
       scrollToKriId: demoStep === 2 ? DEMO_STORY.kriId : null,
@@ -195,23 +224,7 @@ export default function IndianBankingAuditApp({
       scrollPacBlocking: demoStep === 6,
       highlightPreventiveActionId: demoStep === 7 ? DEMO_STORY.preventiveActionIds[0] : null,
     };
-  }, [demoMode, demoStep]);
-
-  useEffect(() => {
-    if (!demoMode) return;
-    const cfg = DEMO_STEPS[demoStep - 1];
-    if (!cfg) return;
-    setActivePersonaState(cfg.persona);
-    setActiveScreen(cfg.screen as ScreenCode);
-    if (demoStep === 5 || demoStep === 7) {
-      setSelectedRcaId(DEMO_STORY.rcaId);
-    } else if (demoStep !== 6) {
-      setSelectedRcaId(null);
-    }
-    if (demoStep !== 4) {
-      setDrawer(initialDrawer());
-    }
-  }, [demoMode, demoStep]);
+  }, [demoMode, demoStep, demoStepStartedAt]);
 
   useEffect(() => {
     if (!demoMode || demoStep !== 4) return;
@@ -270,7 +283,7 @@ export default function IndianBankingAuditApp({
           setActivePersona={setActivePersona}
           activeScreen={activeScreen}
           demoMode={demoMode}
-          onStartGuidedDemo={features.guidedDemoButton ? () => setDemoMode(true) : undefined}
+          onStartGuidedDemo={features.guidedDemoButton ? startDemo : undefined}
           personaOpenRequested={personaOpenRequested}
           onPersonaOpenConsumed={() => setPersonaOpenRequested(false)}
         />
@@ -339,10 +352,10 @@ export default function IndianBankingAuditApp({
         {demoMode ? (
           <DemoModeBar
             step={demoStep}
-            onBack={() => setDemoStep((s) => Math.max(1, s - 1))}
-            onNext={() => setDemoStep((s) => Math.min(DEMO_STEP_COUNT, s + 1))}
+            onBack={() => goToDemoStep(Math.max(1, demoStep - 1))}
+            onNext={() => goToDemoStep(Math.min(DEMO_STEP_COUNT, demoStep + 1))}
             onExit={exitDemo}
-            onReplay={() => setDemoStep(1)}
+            onReplay={() => goToDemoStep(1)}
           />
         ) : null}
       </div>

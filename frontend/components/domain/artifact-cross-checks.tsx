@@ -27,6 +27,7 @@ export function ArtifactCrossChecks({ artifactId }: ArtifactCrossChecksProps) {
 
   useEffect(() => {
     if (!artifactId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     setLoading(true);
     getArtifactCrossChecks(artifactId)
       .then(setChecks)

@@ -156,36 +156,43 @@ export function ArchitectureDiagramCompareModal({
     [files],
   );
 
-  useEffect(() => {
+  /** Keep the selected file pointing at an eligible file (adjusted during render, not in an effect). */
+  {
+    let nextSelectedFileId = selectedFileId;
     if (!compareEligibleFiles.length) {
-      setSelectedFileId(null);
-      return;
+      nextSelectedFileId = null;
+    } else if (!selectedFileId || !compareEligibleFiles.some((f) => f.id === selectedFileId)) {
+      nextSelectedFileId = pickPreviewFile(compareEligibleFiles)?.id ?? null;
     }
-    if (!selectedFileId || !compareEligibleFiles.some((f) => f.id === selectedFileId)) {
-      setSelectedFileId(pickPreviewFile(compareEligibleFiles)?.id ?? null);
+    if (nextSelectedFileId !== selectedFileId) {
+      setSelectedFileId(nextSelectedFileId);
     }
-  }, [compareEligibleFiles, selectedFileId]);
+  }
 
   const previewFile = useMemo(
     () => compareEligibleFiles.find((f) => f.id === selectedFileId) ?? pickPreviewFile(compareEligibleFiles),
     [compareEligibleFiles, selectedFileId],
   );
 
-  useEffect(() => {
-    if (!open) {
+  /** Reset compare state when the modal closes; reset the tab and selection when it opens. */
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevDefaultCompareProvider, setPrevDefaultCompareProvider] = useState(defaultCompareProvider);
+  if (prevOpen !== open || prevDefaultCompareProvider !== defaultCompareProvider) {
+    const openChanged = prevOpen !== open;
+    setPrevOpen(open);
+    setPrevDefaultCompareProvider(defaultCompareProvider);
+    if (!open && openChanged) {
       setAiResult(null);
       setAiError(null);
       setAiLoading(false);
       setCompareCache(null);
     }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    setCompareTarget(defaultCompareProvider);
-    setAiError(null);
-    setSelected(null);
-  }, [open, defaultCompareProvider]);
+    if (open) {
+      setCompareTarget(defaultCompareProvider);
+      setAiError(null);
+      setSelected(null);
+    }
+  }
 
   useEffect(() => {
     if (!open || !submissionId || !cycleId) {
@@ -204,11 +211,20 @@ export function ArchitectureDiagramCompareModal({
     };
   }, [open, submissionId, cycleId]);
 
-  useEffect(() => {
-    if (!open || compareCache === null || !selectedFileId) return;
-    const row = compareCache.by_provider?.[compareTarget]?.[selectedFileId];
-    setAiResult(row ? { ...row } : null);
-  }, [open, compareTarget, selectedFileId, compareCache]);
+  /** Show the cached AI result for the current provider + file (adjusted during render, not in an effect). */
+  const [prevCacheView, setPrevCacheView] = useState({ open, compareTarget, selectedFileId, compareCache });
+  if (
+    prevCacheView.open !== open ||
+    prevCacheView.compareTarget !== compareTarget ||
+    prevCacheView.selectedFileId !== selectedFileId ||
+    prevCacheView.compareCache !== compareCache
+  ) {
+    setPrevCacheView({ open, compareTarget, selectedFileId, compareCache });
+    if (open && compareCache !== null && selectedFileId) {
+      const row = compareCache.by_provider?.[compareTarget]?.[selectedFileId];
+      setAiResult(row ? { ...row } : null);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -221,6 +237,7 @@ export function ArchitectureDiagramCompareModal({
 
   useEffect(() => {
     if (!open || !submissionId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setFiles([]);
       return;
     }
@@ -232,6 +249,7 @@ export function ArchitectureDiagramCompareModal({
 
   useEffect(() => {
     if (!open || !previewFile || !submissionId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the preview file from the API
       setPreviewUrl(null);
       setPreviewError(null);
       return;
@@ -295,6 +313,7 @@ export function ArchitectureDiagramCompareModal({
 
   useEffect(() => {
     if (!open) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     loadInventory();
   }, [open, compareTarget, loadInventory]);
 

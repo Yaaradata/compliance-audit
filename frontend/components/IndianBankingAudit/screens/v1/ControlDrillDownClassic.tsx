@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   aiInsightsForControl,
   controlInstancesForControl,
@@ -48,13 +48,13 @@ export function ControlDrillDownClassic({
   const insights = aiInsightsForControl(ctrl.control_id);
   const linkedIssues = issuesForControl(ctrl.control_id);
 
-  const split = useMemo(() => {
+  const split = (() => {
     const s = { Pass: 0, Fail: 0, EvidenceGap: 0, DataGap: 0, NeedsReview: 0, NA: 0 };
     instances.forEach((i) => {
       s[i.outcome as keyof typeof s] = (s[i.outcome as keyof typeof s] || 0) + 1;
     });
     return s;
-  }, [instances]);
+  })();
 
   return (
     <div className="space-y-4">

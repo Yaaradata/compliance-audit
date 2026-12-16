@@ -74,7 +74,7 @@ export function StrategyStrip() {
 
 /* ── RollupChip ──────────────────────────────────────────────────────── */
 
-/** "n of m below off track": Level 2 metrics and Level 3 controls under one board measure. */
+/** "n of m below off track": supporting metrics and key controls under one appetite metric. */
 export function RollupChip({ m }: { m: Measure }) {
   const r = rollupOf(m);
   return (
@@ -90,7 +90,7 @@ export function RollupChip({ m }: { m: Measure }) {
  * Level 2 metrics and Level 3 controls under a board measure, filtered by persona (§2.2): Board and
  * Chair see Level 2 rows not within appetite and Level 3 reds; the CRO can show every Level 2 row.
  */
-export function ExceptionTree({ m }: { m: Measure }) {
+export function ExceptionTree({ m, controls = true }: { m: Measure; controls?: boolean }) {
   const { state } = useStore();
   const cro = state.persona === "cro";
   const [all, setAll] = useState(false);
@@ -104,7 +104,7 @@ export function ExceptionTree({ m }: { m: Measure }) {
         {m.linkage.result === "gap" ? `Linkage gap found ${m.linkage.tested}` : `Linkage tested ${m.linkage.tested}: linked`}
         {m.linkage.note ? ` · ${m.linkage.note}` : ""}
       </p>
-      <p className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Level 2 metrics</p>
+      <p className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Supporting metrics</p>
       {rows.map((x) => (
         <div key={x.name} className={`grid min-h-8 grid-cols-[minmax(0,1fr)_auto_minmax(72px,auto)_auto] items-center gap-3 border-t border-slate-100 py-1 ${x.status === "red" ? "border-l-[3px] border-l-red-500 pl-2" : x.status === "amber" ? "border-l-[3px] border-l-amber-500 pl-2" : "border-l-[3px] border-l-transparent pl-2"}`}>
           <span className="text-slate-800">{x.name}</span>
@@ -115,7 +115,7 @@ export function ExceptionTree({ m }: { m: Measure }) {
       ))}
       {hidden > 0 ? (
         <p className="flex min-h-8 items-center justify-between gap-3 border-t border-slate-100 py-1 text-xs text-slate-500">
-          <span>{cro && all ? `${hidden} within appetite shown` : `${hidden} of ${m.l2.length} Level 2 metrics within appetite are hidden`}</span>
+          <span>{cro && all ? `${hidden} within appetite shown` : `${hidden} of ${m.l2.length} supporting metrics within appetite are hidden`}</span>
           {cro ? (
             <button type="button" onClick={() => setAll((v) => !v)} className={`rounded font-semibold text-indigo-700 hover:underline ${focus}`}>
               {all ? "Hide within" : "Show all"}
@@ -123,26 +123,30 @@ export function ExceptionTree({ m }: { m: Measure }) {
           ) : null}
         </p>
       ) : null}
-      <p className="pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Level 3 controls</p>
+      {controls ? (
+        <>
+      <p className="pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Key controls</p>
       <p className="border-t border-slate-100 py-1 text-xs text-slate-500">
-        {m.l3.count} tested · {reds.length} red
+        {m.l3.count} key controls · {reds.length} not effective
       </p>
       {reds.map((c) => (
         <div key={c.name} className="grid min-h-8 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-l-[3px] border-t border-l-red-500 border-t-slate-100 py-1 pl-2">
           <span className="text-slate-800">{c.name}</span>
           <span className="text-xs text-slate-500">
-            Control owner: {c.owner} · tested {c.lastTested}
+            Control owner: {c.owner} · last test {c.lastTested}
           </span>
           <StatusPill status="red" />
         </div>
       ))}
+        </>
+      ) : null}
     </div>
   );
 }
 
 /* ── TensionList ─────────────────────────────────────────────────────── */
 
-const TENSION: Record<TensionState, [Tone, string]> = { not_agreed: ["amber", "Not agreed"], agreed: ["green", "Agreed"], floor: ["red", "Regulatory floor"] };
+const TENSION: Record<TensionState, [Tone, string]> = { not_agreed: ["amber", "Not agreed"], agreed: ["green", "Agreed"], agreed_broken: ["red", "Agreed · terms broken"], floor: ["red", "Regulatory floor"] };
 
 /** Where two board aims pull against each other. */
 export function TensionList({ title = "Tensions" }: { title?: string }) {
@@ -155,6 +159,7 @@ export function TensionList({ title = "Tensions" }: { title?: string }) {
         <button key={t.id} type="button" onClick={(e) => open(`metric:${t.measureId}`, e.currentTarget)} className={`flex min-h-9 w-full items-center justify-between gap-3 border-t border-slate-100 py-1 text-left text-[13px] hover:bg-slate-50 ${focus}`}>
           <span className="min-w-0 leading-snug text-slate-800">
             {t.a} <span className="text-slate-400">vs</span> {t.b}
+            <span className="block text-xs text-slate-500">{t.note}</span>
           </span>
           <Pill tone={TENSION[t.state][0]} outline={t.state !== "floor"} label={TENSION[t.state][1]} />
         </button>
@@ -174,7 +179,7 @@ export function AttestationButton({ measureId }: { measureId: string }) {
   return (
     <span className="inline-flex items-center gap-2">
       <AttestPill a={a} />
-      {!done && m.attest.date ? <span className="text-xs text-slate-500">{a === "due" ? `due ${m.attest.date}` : m.attest.date}</span> : null}
+      {!done && m.attest.date ? <span className="text-xs text-slate-500">{a === "due" ? m.attest.date : `signed ${m.attest.date}`}</span> : null}
       {a === "due" && state.persona === "cro" ? (
         <button type="button" onClick={() => dispatch({ type: "ATTEST", measureId: m.id })} className={btn}>
           Record attestation

@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- legacy untyped module; full typing is out of scope for lint cleanup
 // @ts-nocheck
 'use client';
 

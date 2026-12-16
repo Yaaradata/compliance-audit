@@ -18,7 +18,7 @@ import {
   type SpotlightRow,
   type StandingRow,
 } from "./boardView";
-import { categoryLabel } from "./config";
+import { categoryLabel, categoryRuleText } from "./config";
 import {
   buildCategoryEffectiveness,
   buildEvidenceWarnings,
@@ -307,7 +307,12 @@ export type CroReportView = {
   controlCategories: { id: string; label: string; pct: number; prevPct: number | null }[];
   moves: string[];
   incidents: { id: string; date: string; severity: string; title: string; category: string; status: string; controls: string }[];
-  horizon: { regulatory: ReportHorizonRow[]; industry: ReportHorizonRow[]; emerging: ReportHorizonRow[] };
+  horizon: {
+    regulatory: ReportHorizonRow[];
+    industry: ReportHorizonRow[];
+    competition: ReportHorizonRow[];
+    emerging: ReportHorizonRow[];
+  };
 };
 
 const SECOND_LINE = { accepted: "Accepted", challenged: "Challenged", pending: "Pending" };
@@ -435,16 +440,20 @@ export function buildCroReport(
   const banner = buildFirmBanner(period, data);
   const controls = buildControlStrip(period, data);
   const rows = buildRamRows(period, data);
-  const horizonRow = (type: "industry" | "emerging"): ReportHorizonRow[] =>
-    HORIZON_ITEMS.filter((h) => h.type === type).map((h) => ({
+  /** Same items as Horizon Scanning on the Board View, newest first. */
+  const horizonRow = (type: "regulatory" | "industry" | "competition" | "emerging"): ReportHorizonRow[] =>
+    [...HORIZON_ITEMS]
+      .filter((h) => h.type === type)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((h) => ({
       id: h.id,
-      kind: type === "industry" ? "Industry event" : "Emerging risk",
+      kind: type === "regulatory" ? "Regulatory change" : type === "industry" ? "Industry event" : type === "competition" ? "Competition" : "Emerging risk",
       title: h.title,
       source: h.source,
       sourceUrl: h.sourceUrl,
       date: formatDate(h.date),
       summary: h.summary,
-      relevance: type === "industry" ? RELEVANCE_WORDS[session.relevance[h.id] ?? h.relevance] : null,
+      relevance: type === "emerging" ? null : RELEVANCE_WORDS[session.relevance[h.id] ?? h.relevance],
       decision: latestDecision(h.id, session.dispositions),
     }));
 
@@ -454,7 +463,7 @@ export function buildCroReport(
     asOfText: formatDate(data.config.asOf),
     headlineTiles: buildTopLineTiles(period, data),
     matters: buildMatters(data),
-    ratingRule: data.config.categoryRatingRule.description,
+    ratingRule: categoryRuleText(data.config),
     summary: buildTopLineSummary(period, data),
     firmColour: banner.colour,
     firmTrend: banner.trend.chipText,
@@ -533,8 +542,9 @@ export function buildCroReport(
     preparedBy: "Chief Risk Officer (SMF4)",
     nextReview: periodLongLabel(nextPeriod(period, data.config.reportingCadence === "quarterly" ? 3 : 1)),
     horizon: {
-      regulatory: regulatoryRows(session.dispositions, data.config.asOf),
+      regulatory: horizonRow("regulatory"),
       industry: horizonRow("industry"),
+      competition: horizonRow("competition"),
       emerging: horizonRow("emerging"),
     },
   };

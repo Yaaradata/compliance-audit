@@ -6,7 +6,9 @@ import { DomainDrillPanel } from "./DomainDrillPanel";
 import { PathToGreenDrawer, type PathTarget } from "./PathToGreenDrawer";
 import { RagBadge } from "./FirmPostureSummary";
 import { RAG_STYLES } from "./ragTokens";
-import { PreviousAndNow, RatingTrend } from "./TrendCharts";
+import { RatingTrend } from "./TrendCharts";
+import { RatingTrendChip } from "./RatingTrendChip";
+import { INHERENT_RATINGS, personFor } from "@/lib/ukbankingaudit/v8/firmSetup";
 import type { RagStatus, RiskDomainV4 } from "./types";
 import { useRiskState } from "./useRiskStore";
 
@@ -79,7 +81,7 @@ function PathToGreenChip({ path, onOpen }: { path: TilePathView | null; onOpen: 
       className="inline-flex items-center gap-1.5 self-start rounded border border-slate-200 bg-white px-1.5 py-0.5 text-left text-[10px] font-semibold text-slate-700 hover:border-slate-400"
     >
       <span>
-        Path to green: {path.targetLabel} · {path.owner}
+        Path to green: {path.targetLabel} · {personFor(path.owner).name || path.owner}
       </span>
       <span
         title={verdict.label}
@@ -93,21 +95,22 @@ function PathToGreenChip({ path, onOpen }: { path: TilePathView | null; onOpen: 
 }
 
 function TileHeader({ tile }: { tile: CategoryTileView }) {
+  const inherent = INHERENT_RATINGS[tile.categoryId];
   return (
-    <div className="flex items-start justify-between gap-2">
-      <span className="text-[13px] font-bold leading-tight text-slate-900">{tile.label}</span>
-      {tile.colour === "green" ? (
-        <span className="sr-only">Green</span>
-      ) : (
-        <RagBadge status={tile.colour.toUpperCase() as RagStatus} />
-      )}
+    <div>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-[13px] font-bold leading-tight text-slate-900">{tile.label}</span>
+        {tile.colour === "green" ? null : <RagBadge status={tile.colour.toUpperCase() as RagStatus} />}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        <RatingTrendChip trend={tile.trend} size="lg" />
+        <span className="text-[10.5px] text-slate-500">
+          Residual {tile.colour}
+          {inherent ? ` · inherent ${inherent.toLowerCase()}` : ""}
+        </span>
+      </div>
     </div>
   );
-}
-
-/** The trend line already shows a steady rating, so words appear only when it moved. */
-function RatingMove({ tile }: { tile: CategoryTileView }) {
-  return tile.trend.direction === "flat" ? null : <PreviousAndNow points={tile.history} />;
 }
 
 /**
@@ -117,9 +120,6 @@ function RatingMove({ tile }: { tile: CategoryTileView }) {
 function GreenTileBody({ tile }: { tile: CategoryTileView }) {
   return (
     <>
-      <div className="min-h-4">
-        <RatingMove tile={tile} />
-      </div>
       <RatingTrend points={tile.history} />
       <p className="whitespace-nowrap text-[10.5px] text-slate-500">
         Controls <span className="font-semibold text-slate-900">{tile.criticalPct}%</span> · Sev-1/2{" "}
@@ -145,7 +145,6 @@ function FlaggedTileBody({ tile }: { tile: CategoryTileView }) {
         </div>
         <RatingTrend points={tile.history} heightClass="h-12" />
       </div>
-      <RatingMove tile={tile} />
       <p className="text-[11.5px] leading-snug text-slate-700">{tile.why}</p>
     </>
   );

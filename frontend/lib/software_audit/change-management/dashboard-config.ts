@@ -81,18 +81,32 @@ export const CHANGE_TYPE_ORDER = [
   "UNLOGGED",
 ];
 
+/** Subset of the change view-model fields read by the SDLC stage strip. */
+export type SdlcStageChange = {
+  alrt?: { id?: string } | null;
+  inc?: { number?: string } | null;
+  noTicket?: boolean;
+  key?: string;
+  snC?: { number?: string } | null;
+  emergency?: boolean;
+  risk?: string;
+  pr?: { number?: number | string } | null;
+  run?: unknown;
+  dep?: { environment?: string } | null;
+};
+
 export const SDLC_STAGES = [
-  { k: "alert", l: "Alert", fn: (c: any) => c.alrt, ref: (c: any) => c.alrt?.id, req: (c: any) => c.emergency },
-  { k: "incident", l: "Incident", fn: (c: any) => c.inc, ref: (c: any) => c.inc?.number, req: (c: any) => c.emergency },
-  { k: "ticket", l: "Ticket", fn: (c: any) => !c.noTicket, ref: (c: any) => c.key, req: () => true },
+  { k: "alert", l: "Alert", fn: (c: SdlcStageChange) => c.alrt, ref: (c: SdlcStageChange) => c.alrt?.id, req: (c: SdlcStageChange) => c.emergency },
+  { k: "incident", l: "Incident", fn: (c: SdlcStageChange) => c.inc, ref: (c: SdlcStageChange) => c.inc?.number, req: (c: SdlcStageChange) => c.emergency },
+  { k: "ticket", l: "Ticket", fn: (c: SdlcStageChange) => !c.noTicket, ref: (c: SdlcStageChange) => c.key, req: () => true },
   {
     k: "snChange",
     l: "SN Change",
-    fn: (c: any) => c.snC,
-    ref: (c: any) => c.snC?.number,
-    req: (c: any) => c.emergency || c.risk === "Critical",
+    fn: (c: SdlcStageChange) => c.snC,
+    ref: (c: SdlcStageChange) => c.snC?.number,
+    req: (c: SdlcStageChange) => c.emergency || c.risk === "Critical",
   },
-  { k: "pr", l: "PR", fn: (c: any) => c.pr, ref: (c: any) => (c.pr ? `#${c.pr.number}` : null), req: (c: any) => !c.noTicket },
-  { k: "pipeline", l: "Pipeline", fn: (c: any) => c.run, ref: (c: any) => (c.run ? "✓" : null), req: (c: any) => !c.noTicket },
-  { k: "deploy", l: "Deploy", fn: (c: any) => c.dep, ref: (c: any) => c.dep?.environment, req: () => true },
+  { k: "pr", l: "PR", fn: (c: SdlcStageChange) => c.pr, ref: (c: SdlcStageChange) => (c.pr ? `#${c.pr.number}` : null), req: (c: SdlcStageChange) => !c.noTicket },
+  { k: "pipeline", l: "Pipeline", fn: (c: SdlcStageChange) => c.run, ref: (c: SdlcStageChange) => (c.run ? "✓" : null), req: (c: SdlcStageChange) => !c.noTicket },
+  { k: "deploy", l: "Deploy", fn: (c: SdlcStageChange) => c.dep, ref: (c: SdlcStageChange) => c.dep?.environment, req: () => true },
 ];

@@ -123,15 +123,23 @@ export default function PipelineWorkspacePage() {
   }, [pipelineId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     if (isPlatformAdmin) loadPipeline();
   }, [isPlatformAdmin, loadPipeline]);
 
   /** Keep visible tab within allowed range when `max_nav_stage` updates (e.g. after confirm or failed finalize). */
-  useEffect(() => {
-    if (!pipeline) return;
-    const max = Math.min(6, Math.max(1, pipeline.max_nav_stage ?? 1));
-    setActiveStage((s) => (s > max ? max : s));
-  }, [pipeline?.id, pipeline?.max_nav_stage]);
+  const navClampKey = pipeline ? [pipeline.id, pipeline.max_nav_stage] : null;
+  const [prevNavClampKey, setPrevNavClampKey] = useState(navClampKey);
+  if (
+    navClampKey?.[0] !== prevNavClampKey?.[0] ||
+    navClampKey?.[1] !== prevNavClampKey?.[1]
+  ) {
+    setPrevNavClampKey(navClampKey);
+    if (pipeline) {
+      const max = Math.min(6, Math.max(1, pipeline.max_nav_stage ?? 1));
+      setActiveStage((s) => (s > max ? max : s));
+    }
+  }
 
   const loadStageOutput = useCallback(async (stage: number) => {
     setStageLoading(true);
@@ -161,6 +169,9 @@ export default function PipelineWorkspacePage() {
     try {
       const v = await api.get<StageValidation>(`/compliance-pipeline/${pipelineId}/stage/${stage}/validation`);
       setStageValidation(v);
+      if ((v.issues?.length ?? 0) > 0) {
+        setHadIssuesInCurrentOutput(true);
+      }
     } catch {
       setStageValidation(null);
     } finally {
@@ -181,6 +192,7 @@ export default function PipelineWorkspacePage() {
     if (!pipeline) return;
 
     if (shouldFetchPipelineStageOutput(pipeline, activeStage)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       loadStageOutput(activeStage);
     } else {
       setStageOutput(null);
@@ -192,6 +204,7 @@ export default function PipelineWorkspacePage() {
     // Guard against stale output from previous tab: only validate when the loaded
     // output row belongs to the currently active stage.
     if (!stageOutput || stageOutput.stage !== activeStage || activeStage < 1 || activeStage > 5) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- validation fetch effect; clears stale validation when there is nothing to validate
       setStageValidation(null);
       setHadIssuesInCurrentOutput(false);
       setValidationLoading(false);
@@ -199,13 +212,6 @@ export default function PipelineWorkspacePage() {
     }
     loadStageValidation(activeStage);
   }, [stageOutput?.id, stageOutput?.updated_at, activeStage, loadStageValidation]);
-
-  useEffect(() => {
-    if (!stageValidation) return;
-    if ((stageValidation.issues?.length ?? 0) > 0) {
-      setHadIssuesInCurrentOutput(true);
-    }
-  }, [stageValidation?.stage, stageValidation?.issues?.length, stageOutput?.id]);
 
   useEffect(() => {
     if (!pipeline) return;

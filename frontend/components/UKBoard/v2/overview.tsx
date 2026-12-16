@@ -49,7 +49,7 @@ const SHORT_NAME: Record<string, string> = {
   "u-notify": "Notifications on time",
 };
 /** Values short enough for one line. */
-const SHORT_VALUE: Record<string, string> = { "u-cd": "2 of 4 amber", "u-notify": "2 open", "u-screening": "—", "u-detect": "12 min" };
+const SHORT_VALUE: Record<string, string> = { "u-cd": "2 of 4 amber", "u-detect": "12 min" };
 /** The appetite limit in a word or two (the full comparator is in the tooltip). */
 const limitText = (m: Measure) => {
   const t = thresholdCells(m);
@@ -200,7 +200,7 @@ const FILL = "[&>button]:flex [&>button]:flex-1 [&>button>span]:w-full";
 /* ── Outside appetite ────────────────────────────────────────────────── */
 
 const ORDER: MeasureStatus[] = ["red", "amber", "projected", "unconfirmed"];
-const TIER_TAG = { top: "Top", emerging: "Emerging", obligatory: "Level 0" } as const;
+const TIER_TAG = { top: "Limit", emerging: "Limit", obligatory: "Zero tol." } as const;
 
 function OutsideAppetite() {
   const { open } = useDrawer();
@@ -234,7 +234,7 @@ function OutsideAppetite() {
 
 /* ── Board decisions, telling the regulator ──────────────────────────── */
 
-const VERB_TONE = { Tighten: "amber", Loosen: "green", Restore: "grey" } as const;
+const VERB_TONE = { Decide: "amber", Loosen: "green", Restore: "grey" } as const;
 
 function BoardDecisions() {
   const { open } = useDrawer();
@@ -242,9 +242,9 @@ function BoardDecisions() {
   return (
     <Card title="Board decisions" className={FILL}>
       {BOARD_CALLS.map((c) => {
-        const verb = c.verb.split(" ")[0].replace("?", "") as keyof typeof VERB_TONE;
+        const verb = c.pill as keyof typeof VERB_TONE;
         return (
-          <button key={c.id} type="button" onClick={(e) => open(`call:${c.id}`, e.currentTarget)} className={`block w-full text-left hover:bg-slate-50 ${focus}`} title={`${c.verb} ${c.title}`}>
+          <button key={c.id} type="button" onClick={(e) => open(`call:${c.id}`, e.currentTarget)} className={`block w-full text-left hover:bg-slate-50 ${focus}`} title={c.question}>
             <span className="grid min-h-8 grid-cols-[76px_minmax(0,1fr)_auto_52px] items-center gap-x-3 border-t border-slate-100 text-[13px] leading-tight">
               <span>
                 <Pill tone={VERB_TONE[verb] ?? "grey"} label={verb} />
@@ -291,8 +291,8 @@ function TellRegulator() {
               <span className="whitespace-nowrap text-xs text-slate-600" aria-label={rs.map((r) => `${r.name}: ${r.status}`).join("; ")}>
                 {rs.map((r) => `${ROUTE_LABEL.find(([re]) => re.test(r.name))?.[1] ?? r.name} ${r.status === "decided" ? "●" : "◐"}`).join("  ")}
               </span>
-              <b className="whitespace-nowrap text-xs font-semibold tabular-nums text-slate-900">{`${decided} of ${rs.length} decided`}</b>
-              <span className="whitespace-nowrap text-xs text-slate-500">{e.decider}</span>
+              <b className="text-xs font-semibold tabular-nums text-slate-900">{`${rs.length - decided} of ${rs.length} routes undecided`}</b>
+              <span className="hidden whitespace-nowrap text-xs text-slate-500 sm:inline">{e.decider}</span>
             </span>
           </button>
         );

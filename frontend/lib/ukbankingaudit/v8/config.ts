@@ -2,6 +2,7 @@
  * v8 per-client configuration. Every rule the rating engine applies is set here,
  * so a bank can change its taxonomy, firm rule, thresholds and labels in one place.
  */
+import { LEVEL_3 } from "./firmSetup";
 import { RISK_DOMAINS_V4 } from "./riskDomainsV8";
 import type { CommitteeName, Period } from "./types";
 
@@ -44,6 +45,10 @@ export const V8_CONFIG: V8Config = {
     children: domain.subCategories.map((sub) => ({
       id: `${domain.id}.${slug(sub.name)}`,
       label: sub.name,
+      children: (LEVEL_3[sub.name] ?? []).map((name) => ({
+        id: `${domain.id}.${slug(sub.name)}.${slug(name)}`,
+        label: name,
+      })),
     })),
   })),
   firmAggregationRule: "anyRed",
@@ -67,6 +72,32 @@ export const V8_CONFIG: V8Config = {
   asOf: "2026-11-05",
   rcsaCycle: { lastRefresh: "2026-06-30", nextRefresh: "2026-12-31" },
 };
+
+/** The category rule in words, from the thresholds in force, so it follows any change. */
+export function categoryRuleText(config: V8Config = V8_CONFIG): string {
+  const { amberThreshold, redThreshold } = config.categoryRatingRule;
+  return (
+    `Red if any metric is beyond tolerance, critical controls are below ${redThreshold}% effective or a Sev-1 incident is open. ` +
+    `Amber if any metric is above limit, critical controls are below ${amberThreshold}% effective or a Sev-2 incident is open. Otherwise green.`
+  );
+}
+
+/** "Sev1 → 1 · Sev2 → 2 · Sev3 → 3": the firm's own incident labels. */
+export function severityScaleText(config: V8Config = V8_CONFIG): string {
+  return Object.entries(config.severityLabels)
+    .sort((a, b) => a[1] - b[1])
+    .map(([label, level]) => `${label} = level ${level}`)
+    .join(" · ");
+}
+
+export function taxonomyCounts(config: V8Config = V8_CONFIG): { level1: number; level2: number; level3: number } {
+  const level2 = config.riskTaxonomy.flatMap((node) => node.children ?? []);
+  return {
+    level1: config.riskTaxonomy.length,
+    level2: level2.length,
+    level3: level2.flatMap((node) => node.children ?? []).length,
+  };
+}
 
 /** Level-1 label for a category id. Falls back to the id if it is not in the taxonomy. */
 export function categoryLabel(categoryId: string, config: V8Config = V8_CONFIG): string {

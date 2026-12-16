@@ -95,11 +95,10 @@ export function UserHomeDashboard({
   const [reviewerFilter, setReviewerFilter] = useState<"all" | "needs_action" | "due_soon" | "queue_clear">("all");
   const [sortMode, setSortMode] = useState<"urgency" | "queue" | "name">("urgency");
 
-  useEffect(() => {
-    if (homeRole === "it_sme" && sortMode === "queue") {
-      setSortMode("urgency");
-    }
-  }, [homeRole, sortMode]);
+  // IT SMEs have no queue sort (adjusted during render, not in an effect).
+  if (homeRole === "it_sme" && sortMode === "queue") {
+    setSortMode("urgency");
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -122,6 +121,7 @@ export function UserHomeDashboard({
     }
 
     if (cycles.length) void loadRoles();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     else setRolesByCycleId({});
 
     return () => {
@@ -132,6 +132,7 @@ export function UserHomeDashboard({
   useEffect(() => {
     const cycleIds = cycles.map((c) => c.id);
     if (cycleIds.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setDashByCycleId({});
       setReviewByCycleId({});
       return;
@@ -357,11 +358,19 @@ export function UserHomeDashboard({
     return map;
   }, [calendarDeadlines]);
 
-  useEffect(() => {
-    if (!isCalendarOpen || !activeCycleId) return;
-    const hit = calendarDeadlines.find((x) => x.cycleId === activeCycleId);
-    if (hit?.date) setCalendarMonth(monthStart(hit.date));
-  }, [activeCycleId, isCalendarOpen, calendarDeadlines]);
+  /** Jump the calendar to the active cycle's deadline month (adjusted during render, not in an effect). */
+  const [prevCalendarSync, setPrevCalendarSync] = useState({ activeCycleId, isCalendarOpen, calendarDeadlines });
+  if (
+    prevCalendarSync.activeCycleId !== activeCycleId ||
+    prevCalendarSync.isCalendarOpen !== isCalendarOpen ||
+    prevCalendarSync.calendarDeadlines !== calendarDeadlines
+  ) {
+    setPrevCalendarSync({ activeCycleId, isCalendarOpen, calendarDeadlines });
+    if (isCalendarOpen && activeCycleId) {
+      const hit = calendarDeadlines.find((x) => x.cycleId === activeCycleId);
+      if (hit?.date) setCalendarMonth(monthStart(hit.date));
+    }
+  }
 
   const complianceOverview = useMemo<ComplianceOverviewData>(() => {
     const sourceRows = visualCycleId

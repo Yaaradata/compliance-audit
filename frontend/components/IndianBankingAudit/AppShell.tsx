@@ -221,11 +221,15 @@ export function PersonaSwitcher({
   const [open, setOpen] = useState(false);
   const meta = PERSONA_META[activePersona];
 
+  // Open the menu when a request arrives (adjusted during render, not in an effect).
+  const [prevOpenRequested, setPrevOpenRequested] = useState(false);
+  if (!!openRequested !== prevOpenRequested) {
+    setPrevOpenRequested(!!openRequested);
+    if (openRequested) setOpen(true);
+  }
+
   React.useEffect(() => {
-    if (openRequested) {
-      setOpen(true);
-      onOpenConsumed?.();
-    }
+    if (openRequested) onOpenConsumed?.();
   }, [openRequested, onOpenConsumed]);
 
   return (

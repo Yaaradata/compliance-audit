@@ -99,18 +99,22 @@ export function SourceDocumentDrawer({
 
   const doc = instrumentRef ? getSourceDocumentByRef(instrumentRef) : undefined;
 
+  // Closed drawers drop the entered state at once (adjusted during render, not in an effect).
+  if (!isOpen && entered) setEntered(false);
+
   useEffect(() => {
-    if (!isOpen) {
-      setEntered(false);
-      return;
-    }
+    if (!isOpen) return;
     const id = window.requestAnimationFrame(() => setEntered(true));
     return () => window.cancelAnimationFrame(id);
   }, [isOpen]);
 
-  useEffect(() => {
+  // Show the document tab when a highlight is requested.
+  const tabResetKey = JSON.stringify([isOpen, instrumentRef ?? null, highlightAnchor ?? null]);
+  const [prevTabResetKey, setPrevTabResetKey] = useState<string | null>(null);
+  if (tabResetKey !== prevTabResetKey) {
+    setPrevTabResetKey(tabResetKey);
     if (isOpen && highlightAnchor) setTab('document');
-  }, [isOpen, instrumentRef, highlightAnchor]);
+  }
 
   useEffect(() => {
     if (!isOpen || !doc || !highlightAnchor || tab !== 'document') return;

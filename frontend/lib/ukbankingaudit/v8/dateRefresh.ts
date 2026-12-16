@@ -12,8 +12,12 @@ const DAY_MS = 86_400_000;
 
 const ISO_2026 = /(?<![\w-])2026-(?:0[1-9]|1[0-2])-[0-3]\d/g;
 
-/** The cyber closure date is one event, so it maps to the same day everywhere. */
-const EXACT_ISO: Record<string, string> = { "2026-07-18": "2026-11-13" };
+/**
+ * The cyber closure date is one event, so it maps to the same day everywhere:
+ * the Cyber & Information Security path to green (back to amber by 30 Nov 2026,
+ * back to green by 29 Jan 2027 — data/pathsToGreen.ts).
+ */
+const EXACT_ISO: Record<string, string> = { "2026-07-18": "2027-01-29" };
 
 /** Dates written in prose. Longest first, so a dated form wins over a short form. */
 const PROSE: ReadonlyArray<readonly [RegExp, string]> = [
@@ -21,9 +25,12 @@ const PROSE: ReadonlyArray<readonly [RegExp, string]> = [
   [/22-Apr-2026/g, "28-Oct-2026"],
   [/14-Apr/g, "10-Aug"],
   [/18-Apr/g, "14-Aug"],
+  // Cyber path to green: one date everywhere (amber by 30 Nov 2026, green by 29 Jan 2027).
+  [/red until 18-Jul/g, "red until 30 Nov 2026, back to green by 29 Jan 2027"],
+  [/18-Jul 2026/g, "29 Jan 2027"],
+  [/18-Jul/g, "29 Jan 2027"],
   [/30-Jun/g, "26-Oct"],
   [/10-Jul/g, "5-Nov"],
-  [/18-Jul/g, "13-Nov"],
   [/30-May/g, "5-Dec"],
   [/\bFeb 2026\b/g, "Jun 2026"],
   [/\bafter May release\b/g, "after September release"],

@@ -419,18 +419,21 @@ function PeerSignalCard({
   );
 }
 
-function renderCard(
-  alert: RegAlertRecord,
-  selected: boolean,
-  onSelect: () => void,
-  opts: {
-    elRef?: React.Ref<HTMLButtonElement>;
-    tabIndex?: number;
-    id?: string;
-    onFocus?: React.FocusEventHandler<HTMLButtonElement>;
-    onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>;
-  }
-) {
+function AlertCard({
+  alert,
+  selected,
+  onSelect,
+  ...opts
+}: {
+  alert: RegAlertRecord;
+  selected: boolean;
+  onSelect: () => void;
+  elRef?: React.Ref<HTMLButtonElement>;
+  tabIndex?: number;
+  id?: string;
+  onFocus?: React.FocusEventHandler<HTMLButtonElement>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>;
+}) {
   const p = {
     elRef: opts.elRef,
     tabIndex: opts.tabIndex,
@@ -522,15 +525,31 @@ export function RegIntelZoneB({
     itemRefs.current = itemRefs.current.slice(0, displayAlerts.length);
   }, [displayAlerts.length]);
 
-  useEffect(() => {
-    if (!selectedAlertId || !displayAlerts.length) return;
-    const i = displayAlerts.findIndex((a) => a.id === selectedAlertId);
-    if (i >= 0) setKbFocus(i);
-  }, [selectedAlertId, displayAlerts]);
+  // Keep keyboard focus on the selected alert; a sort-direction change resets it to the top.
+  // (Adjusted during render, not in an effect.)
+  const [prevSelectedAlertId, setPrevSelectedAlertId] = useState(selectedAlertId);
+  const [prevDisplayAlerts, setPrevDisplayAlerts] = useState(displayAlerts);
+  const [prevSortDirection, setPrevSortDirection] = useState(inboxSort.direction);
+  if (
+    selectedAlertId !== prevSelectedAlertId ||
+    displayAlerts !== prevDisplayAlerts ||
+    inboxSort.direction !== prevSortDirection
+  ) {
+    const directionChanged = inboxSort.direction !== prevSortDirection;
+    setPrevSelectedAlertId(selectedAlertId);
+    setPrevDisplayAlerts(displayAlerts);
+    setPrevSortDirection(inboxSort.direction);
+    if (directionChanged) {
+      setKbFocus(0);
+    } else if (selectedAlertId && displayAlerts.length) {
+      const i = displayAlerts.findIndex((a) => a.id === selectedAlertId);
+      if (i >= 0) setKbFocus(i);
+    }
+  }
 
-  useEffect(() => {
-    setKbFocus(0);
-  }, [inboxSort.direction]);
+  const registerItemRef = useCallback((i: number, el: HTMLButtonElement | null) => {
+    itemRefs.current[i] = el;
+  }, []);
 
   useEffect(() => {
     if (!dataReady || !displayAlerts.length) return;
@@ -600,14 +619,15 @@ export function RegIntelZoneB({
           <ul className="flex flex-col gap-2">
             {displayAlerts.map((alert, i) => (
               <li key={alert.id}>
-                {renderCard(alert, selectedAlertId === alert.id, () => onSelectAlert(alert.id), {
-                  elRef: (el) => {
-                    itemRefs.current[i] = el;
-                  },
-                  tabIndex: i === kbFocus ? 0 : -1,
-                  id: `reg-inbox-card-${alert.id}`,
-                  onFocus: () => setKbFocus(i),
-                  onKeyDown: (e) => {
+                <AlertCard
+                  alert={alert}
+                  selected={selectedAlertId === alert.id}
+                  onSelect={() => onSelectAlert(alert.id)}
+                  elRef={(el) => registerItemRef(i, el)}
+                  tabIndex={i === kbFocus ? 0 : -1}
+                  id={`reg-inbox-card-${alert.id}`}
+                  onFocus={() => setKbFocus(i)}
+                  onKeyDown={(e) => {
                     if (!dataReady || !displayAlerts.length) return;
                     if (e.key === 'ArrowDown') {
                       e.preventDefault();
@@ -619,8 +639,8 @@ export function RegIntelZoneB({
                       e.preventDefault();
                       onSelectAlert(alert.id);
                     }
-                  },
-                })}
+                  }}
+                />
               </li>
             ))}
           </ul>

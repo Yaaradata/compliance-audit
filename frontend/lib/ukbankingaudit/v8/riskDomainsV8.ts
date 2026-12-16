@@ -31,16 +31,19 @@ import type {
   StatusHistory,
 } from "./types";
 import { getFraudPosture } from "./fraudData";
+import { alignDomainWithRams } from "./alignedRiskDomains";
 
 /**
  * Shared domains on the v8 reporting clock, without the "RED UNTIL" display
  * string: v8 target dates live on PathToGreenRecord (data/pathsToGreen.ts).
+ * KRI values, statuses and plan dates are aligned with the v8 RAMs
+ * (data/rams.ts) by alignedRiskDomains.ts.
  */
 export const RISK_DOMAINS_V8_BASE: RiskDomainV4[] = refreshSharedData(RISK_DOMAINS_V4_SHARED).map(
   (domain) => {
     const copy = { ...domain };
     delete copy.deadline;
-    return copy;
+    return alignDomainWithRams(copy);
   },
 );
 const RISK_DOMAINS_V4_BASE = RISK_DOMAINS_V8_BASE;
@@ -315,13 +318,15 @@ export function acceptanceElapsedDays(acceptance: RiskAcceptance, asOf: string):
 }
 
 /**
- * Domain → accountable owner. Six of nine map to a UK SMF; three are left
+ * Domain → accountable owner. Holder names follow the SMF holder records
+ * (smfHolders): SMF4 Mark X., SMF16 James Y., SMF17 Priya Patel, SMF24 Raj S.
+ * Six of nine map to a UK SMF; three are left
  * UNOWNED on purpose — the Nationwide Final Notice records "no clear owner"
  * as a root cause, so an orphan is the point, not a data gap.
  */
 export const DOMAIN_ACCOUNTABILITY: Record<string, Accountability> = {
   credit: {
-    regime: "UK", smf: "SMF4", holder: "R. Adeyemi",
+    regime: "UK", smf: "SMF4", holder: "Mark X.",
     prescribedResponsibility: "Overall management of the firm's risk controls (CRO).",
   },
   liquidity: {
@@ -329,19 +334,19 @@ export const DOMAIN_ACCOUNTABILITY: Record<string, Accountability> = {
     prescribedResponsibility: "Production and integrity of the firm's financial information (CFO).",
   },
   conduct: {
-    regime: "UK", smf: "SMF16", holder: "P. Nwachukwu",
+    regime: "UK", smf: "SMF16", holder: "James Y.",
     prescribedResponsibility: "Compliance with the firm's obligations under the regulatory system.",
   },
   fincrime: {
-    regime: "UK", smf: "SMF17", holder: "D. Fairweather",
+    regime: "UK", smf: "SMF17", holder: "Priya Patel",
     prescribedResponsibility: "AML/CTF systems and controls (MLR 2017 reg 21 MLRO).",
   },
   cyber: {
-    regime: "UK", smf: "SMF24", holder: "L. Marchetti",
+    regime: "UK", smf: "SMF24", holder: "Raj S.",
     prescribedResponsibility: "Internal operations and technology of the firm.",
   },
   regulatory: {
-    regime: "UK", smf: "SMF16", holder: "P. Nwachukwu",
+    regime: "UK", smf: "SMF16", holder: "James Y.",
     prescribedResponsibility: "Oversight of regulatory change and horizon scanning.",
   },
   market: { regime: "UK", unowned: true },

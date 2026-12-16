@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from "react";
+import { forwardRef, useImperativeHandle, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 
 interface Props {
@@ -557,10 +557,13 @@ export const PipelineStageViewer = forwardRef<PipelineStageViewerHandle, Props>(
     [viewMode, jsonText, tableData],
   );
 
-  useEffect(() => {
+  /** Reset the local drafts when the parent passes new data. */
+  const [prevData, setPrevData] = useState(data);
+  if (prevData !== data) {
+    setPrevData(data);
     setTableData(data);
     setJsonText(JSON.stringify(data, null, 2));
-  }, [data]);
+  }
 
   const saveData = async (next: Record<string, unknown>) => {
     setSaving(true);

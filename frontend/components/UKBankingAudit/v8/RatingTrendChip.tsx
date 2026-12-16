@@ -8,9 +8,34 @@ const TREND_STYLES: Record<TrendView["direction"], { arrow: string; className: s
   flat: { arrow: "▬", className: "bg-slate-200 text-slate-600", word: "No change" },
 };
 
-/** Arrow beside a RAG colour. With showText it also states the earlier colour. */
-export function RatingTrendChip({ trend, showText = false }: { trend: TrendView; showText?: boolean }) {
+/**
+ * Arrow beside a RAG colour. With showText it also states the earlier colour.
+ * size "lg" matches the RAG pill, for tiles: "▲ WORSE · Oct: GREEN".
+ */
+export function RatingTrendChip({
+  trend,
+  showText = false,
+  size = "sm",
+}: {
+  trend: TrendView;
+  showText?: boolean;
+  size?: "sm" | "lg";
+}) {
   const style = TREND_STYLES[trend.direction];
+  if (size === "lg") {
+    const before = trend.prevColour ? `${trend.prevPeriodLabel}: ${trend.prevColour.toUpperCase()}` : "first review";
+    return (
+      <span
+        title={trend.tooltip}
+        aria-label={`${style.word}. ${trend.tooltip}`}
+        className={`inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${style.className}`}
+      >
+        <span aria-hidden="true">{style.arrow}</span>
+        <span>{style.word}</span>
+        <span className="font-semibold normal-case tracking-normal opacity-80">· {before}</span>
+      </span>
+    );
+  }
   return (
     <span
       title={trend.tooltip}

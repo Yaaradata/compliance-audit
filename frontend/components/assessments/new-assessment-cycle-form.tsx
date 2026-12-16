@@ -67,6 +67,7 @@ export function NewAssessmentCycleForm({
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     setLoadingFw(true);
     api
       .get<AssessmentFramework[]>("/ref/frameworks")

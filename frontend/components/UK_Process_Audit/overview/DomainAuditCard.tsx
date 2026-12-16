@@ -16,6 +16,7 @@ export function DomainAuditCard({
   focusLabel?: string;
 }) {
   const [mounted, setMounted] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- flips after mount so the coverage bar animates from 0 (client-only, avoids hydration mismatch)
   useEffect(() => setMounted(true), []);
 
   const coverage = useMemo(() => {

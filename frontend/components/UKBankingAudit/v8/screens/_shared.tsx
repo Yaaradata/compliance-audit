@@ -38,6 +38,34 @@ import {
   systemHealthWorstBand,
 } from '@/lib/ukbankingaudit/v8/mlroOperationalData';
 import { TM_INVESTIGATIONS_SAR_CONVERSION } from '@/lib/ukbankingaudit/v8/exposureData';
+import {
+  ALIGNED_AML_ALERT_BACKLOG,
+  ALIGNED_EDD_ON_TIME,
+  ALIGNED_SAR_ON_TIME,
+} from '@/lib/ukbankingaudit/v8/alignedRiskDomains';
+import { coverageStatusFor } from '@/lib/ukbankingaudit/v8/alignedSharedData';
+import { SCORE_LEGENDS, displayDate, displayDateTime } from '@/lib/ukbankingaudit/v8/alignedFormat';
+
+/**
+ * Score abbreviation with its legend as a tooltip (dotted underline marks it
+ * as explained). kind: "RSS" | "OCS" | "CES".
+ */
+export const ScoreAbbr = ({ kind }) => (
+  <abbr
+    title={SCORE_LEGENDS[kind]}
+    aria-label={SCORE_LEGENDS[kind]}
+    className="cursor-help underline decoration-dotted underline-offset-2"
+  >
+    {kind}
+  </abbr>
+);
+
+/** One-line visible legend for the scores shown in a panel. */
+export const ScoreLegend = ({ kinds }) => (
+  <p className="mt-2 text-[10px] leading-snug text-slate-500">
+    {kinds.map((k) => SCORE_LEGENDS[k]).join(" ")}
+  </p>
+);
 
 /** Mini appetite bar — same grammar as ExposureLens CountTile / EDD past-due. */
 function MiniAppetiteBar({ value, appetite, over }) {
@@ -94,7 +122,7 @@ function SystemHealthBlock({ health }) {
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <span className="text-xs font-semibold text-slate-600">{w.label}</span>
                 <span className="text-[10px] text-slate-400">
-                  {w.from} → {w.to}
+                  {displayDate(w.from)} → {displayDate(w.to)}
                 </span>
               </div>
 
@@ -120,7 +148,7 @@ function SystemHealthBlock({ health }) {
                         </span>
                       </div>
                       <div className="mt-0.5 text-[10px] text-slate-500">
-                        {o.start.replace("T", " ").replace("Z", " UTC")} → {o.end.replace("T", " ").replace("Z", " UTC")}
+                        {displayDateTime(o.start)} → {displayDateTime(o.end)}
                         {" · "}{o.loggedBy} · {o.escalationRef}
                       </div>
                     </li>
@@ -144,7 +172,7 @@ function SystemHealthBlock({ health }) {
                         }`}>
                           {dq.status}
                         </span>
-                        <span className="text-[10px] text-slate-400 ml-auto">{dq.detectedDate}</span>
+                        <span className="text-[10px] text-slate-400 ml-auto">{displayDate(dq.detectedDate)}</span>
                       </div>
                       <div className="mt-0.5 text-slate-800">{dq.description}</div>
                       <div className="mt-0.5 text-[10px] text-slate-500">{dq.impact}</div>
@@ -400,7 +428,7 @@ export const HorizonScannerPanel = ({ items = [] }) => (
                 <div className="text-sm font-semibold text-slate-900">{it.title}</div>
                 <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">{it.summary}</p>
                 <div className="text-[10px] text-slate-500 mt-1.5">
-                  {it.citation} · published {it.publishedDate} · target {it.targetCompletionDate}
+                  {it.citation} · published {displayDate(it.publishedDate)} · target {displayDate(it.targetCompletionDate)}
                 </div>
               </div>
               <StatusBadge tone="amber" label={it.applicabilityStatus.replace(/_/g, " ").toUpperCase()} size="xs" />
@@ -428,7 +456,7 @@ export const FindingsLedger = ({ findings = [], openDrawer }) => (
                 <div className="text-sm font-semibold text-slate-900">{f.title}</div>
                 <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">{f.summary}</p>
                 <div className="text-[10px] text-slate-500 mt-1.5">
-                  Discovered {f.discoveredDate} · status {f.firstLineRemediationStatus.replace(/_/g, " ")}
+                  Discovered {displayDate(f.discoveredDate)} · status {f.firstLineRemediationStatus.replace(/_/g, " ")}
                 </div>
               </div>
               <StatusBadge tone={f.severity === "high" ? "red" : "amber"} label={f.severity.toUpperCase()} size="xs" />
@@ -653,13 +681,12 @@ export function buildMlroPostureVerdict(signals) {
   const clauses = [];
   if (red.length) {
     clauses.push(
-      `${joinPostureLabels(red)} ${red.length === 1 ? "is" : "are"} out of appetite`,
+      `${joinPostureLabels(red)} ${red.length === 1 ? "is" : "are"} outside tolerance`,
     );
   }
   if (amber.length) {
-    const approaching = red.length ? "approaching it" : "approaching appetite";
     clauses.push(
-      `${joinPostureLabels(amber)} ${amber.length === 1 ? "is" : "are"} ${approaching}`,
+      `${joinPostureLabels(amber)} ${amber.length === 1 ? "is" : "are"} above limit but within tolerance`,
     );
   }
   if (!red.length && !amber.length && green.length) {
@@ -834,7 +861,7 @@ export const AlertBacklogVsAppetite = ({
             </div>
             <StatusBadge
               tone={widgetBand}
-              label={`${widgetBand === "red" ? "OUT OF APPETITE" : widgetBand === "amber" ? "APPROACHING" : "WITHIN"} · ${appetiteMetric?.current ?? "—"}${appetiteMetric?.metric?.includes("%") ? "%" : ""}`}
+              label={`${widgetBand === "red" ? "OUTSIDE TOLERANCE" : widgetBand === "amber" ? "ABOVE LIMIT" : "WITHIN LIMIT"} · ${appetiteMetric?.current ?? "—"}${appetiteMetric?.metric?.includes("%") ? "%" : ""}`}
             />
           </div>
 
@@ -873,15 +900,15 @@ export const AlertBacklogVsAppetite = ({
               deltaTone="slate"
             />
             <StatTile
-              label="Appetite breach"
+              label="Alerts above SLA vs appetite"
               size="sm"
               className="!p-3"
               value={
                 <span className={roseValue ? "text-rose-700" : undefined}>
-                  {breachWeek ? `${appetiteMetric?.currentBand?.toUpperCase()} ${appetiteMetric?.current}%` : "—"}
+                  {appetiteMetric?.current != null ? `${appetiteMetric.current}%` : "—"}
                 </span>
               }
-              delta={breachWeek ? `breach ${breachWeek.fromBand}→${breachWeek.toBand}` : "—"}
+              delta={`limit ${appetiteMetric?.limit ?? ALIGNED_AML_ALERT_BACKLOG.limit}% · tolerance ${appetiteMetric?.tolerance ?? ALIGNED_AML_ALERT_BACKLOG.tolerance}%${breachWeek ? ` · above limit since ${displayDate(breachWeek.ts, "month")}` : ""}`}
               deltaTone="slate"
             />
           </div>
@@ -914,7 +941,7 @@ export const AlertBacklogVsAppetite = ({
                         {tier.backlog.toLocaleString("en-GB")}
                       </span>
                       <span className="text-[10px] text-slate-500">
-                        appetite {tier.appetite}
+                        limit {tier.appetite.toLocaleString("en-GB")} · tolerance {tier.redThreshold.toLocaleString("en-GB")}
                       </span>
                     </div>
                     <div className="relative mt-1.5 flex items-center gap-2">
@@ -937,7 +964,7 @@ export const AlertBacklogVsAppetite = ({
                           over ? "text-rose-600" : "text-emerald-600"
                         }`}
                       >
-                        {over ? "OVER" : "WITHIN"}
+                        {over ? "ABOVE LIMIT" : "WITHIN"}
                       </span>
                     </div>
                     <div className="mt-1 truncate text-[10px] leading-snug text-slate-500">
@@ -1043,7 +1070,7 @@ export const AlertBacklogVsAppetite = ({
       </div>
       {widgetBand === "red" || widgetBand === "amber" ? (
         <WidgetCardFooter>
-          <PathToGreenStrip entityRef="TM Alerts Closed in SLA" />
+          <PathToGreenStrip entityRef="AML Alert Backlog above SLA" />
         </WidgetCardFooter>
       ) : null}
     </div>
@@ -1055,11 +1082,14 @@ export const AlertBacklogVsAppetite = ({
 export const SARTimelinessBand = ({ series, onDrill, compact = false, density }) => {
   const isCompact = compact || density === "compact";
   const last = series[series.length - 1] || {};
-  const seriesValues = series.map(p => p.pctOnTime);
+  const seriesValues = series.map(p => p.rolling4WeekPct ?? p.pctOnTime);
   const filedPeriod = series.reduce((s, p) => s + (p.filed || 0), 0);
   const withinPeriod = series.reduce((s, p) => s + (p.withinWindow || 0), 0);
-  const pctLabel =
-    last.pctOnTime != null ? `${Number(last.pctOnTime).toFixed(1)}%` : "—";
+  const recent = series.slice(-4);
+  const recentFiled = last.rolling4WeekFiled ?? recent.reduce((s, p) => s + (p.filed || 0), 0);
+  const recentWithin = last.rolling4WeekWithin ?? recent.reduce((s, p) => s + (p.withinWindow || 0), 0);
+  const recentPct = last.rolling4WeekPct ?? (recentFiled ? Math.round((recentWithin / recentFiled) * 1000) / 10 : null);
+  const pctLabel = recentPct != null ? `${Number(recentPct).toFixed(1)}%` : "—";
   const sparkW = isCompact ? 180 : 420;
   const sparkH = isCompact ? 28 : 40;
   const pad = isCompact ? "p-3" : "p-4";
@@ -1103,7 +1133,9 @@ export const SARTimelinessBand = ({ series, onDrill, compact = false, density })
             <span className={`font-bold tabular-nums ${isCompact ? "text-2xl" : "text-3xl"}`}>
               {pctLabel}
             </span>
-            <span className="text-[10px] text-slate-500">of {last.filed} filings this week</span>
+            <span className="text-[10px] text-slate-500">
+              {recentWithin} of {recentFiled} filed on time · last 4 weeks · limit {ALIGNED_SAR_ON_TIME.limit}%, tolerance {ALIGNED_SAR_ON_TIME.tolerance}%
+            </span>
           </div>
           {!isCompact ? <div className="mt-3">{sparkAndFooter}</div> : null}
           <div className="mt-2 border-t border-slate-200/80 pt-1.5">
@@ -1118,7 +1150,7 @@ export const SARTimelinessBand = ({ series, onDrill, compact = false, density })
         {isCompact ? (
           <div className="mt-2">
             <CollapsibleSection
-              title="13-week trend"
+              title="13-week trend · rolling 4 weeks"
               summary={pctLabel}
               tone={last.band || "slate"}
               alwaysOpen
@@ -1236,6 +1268,10 @@ export const EDDPipelineStatus = ({ items, onDrill, compact = false, density }) 
             </div>
           </div>
           {!isCompact ? <div className="mt-3">{redItemList}</div> : null}
+          <p className="mt-2 text-[10px] leading-snug text-slate-600">
+            Past due: {pastDue} vs appetite {appetite} (KRI-FC-017). Separate measure on the risk appetite:
+            EDD completed on time {ALIGNED_EDD_ON_TIME.value}% vs limit {ALIGNED_EDD_ON_TIME.limit}% (amber).
+          </p>
           <div className="mt-2 border-t border-slate-200/80 pt-1.5">
             <span className="block text-[10px] leading-snug text-slate-500">{appetiteCfg.sourceLabel}</span>
           </div>
@@ -1457,12 +1493,12 @@ export const SanctionsScreeningPosture = ({ metrics, density }) => {
                     OFSI freeze report timeliness
                   </div>
                   <div className="text-[11px] text-slate-700 mt-0.5">
-                    {freeze.submitted}/{freeze.dueThisPeriod} submitted · last {freeze.lastSubmitted}
+                    {freeze.submitted}/{freeze.dueThisPeriod} submitted · last {displayDate(freeze.lastSubmitted)}
                   </div>
                 </div>
                 <StatusBadge
                   tone={(freeze.breachCount ?? 0) > 0 ? "red" : "green"}
-                  label={`${freeze.breachCount ?? 0} BREACH`}
+                  label={(freeze.breachCount ?? 0) > 0 ? `${freeze.breachCount} LATE` : "ALL ON TIME"}
                 />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -1515,12 +1551,12 @@ export const SanctionsScreeningPosture = ({ metrics, density }) => {
                     OFSI block reports
                   </div>
                   <div className="text-[11px] text-slate-700 mt-0.5">
-                    UK reporting obligation · {ofsiBlock.submitted}/{ofsiBlock.dueThisPeriod} submitted · last {ofsiBlock.lastSubmitted}
+                    UK reporting obligation · {ofsiBlock.submitted}/{ofsiBlock.dueThisPeriod} submitted · last {displayDate(ofsiBlock.lastSubmitted)}
                   </div>
                 </div>
                 <StatusBadge
                   tone={(ofsiBlock.breachCount ?? 0) > 0 ? "red" : "green"}
-                  label={`${ofsiBlock.breachCount ?? 0} BREACH`}
+                  label={(ofsiBlock.breachCount ?? 0) > 0 ? `${ofsiBlock.breachCount} LATE` : "ALL ON TIME"}
                 />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -1552,7 +1588,7 @@ export const SanctionsScreeningPosture = ({ metrics, density }) => {
                   <span className="text-slate-600">
                     {ofacUs.dueThisPeriod} due · {ofacUs.breachCount ?? 0} breaches
                   </span>
-                  <span className="text-slate-500 sm:ml-auto">last {ofacUs.lastSubmitted}</span>
+                  <span className="text-slate-500 sm:ml-auto">last {displayDate(ofacUs.lastSubmitted)}</span>
                 </div>
                 <span className="mt-1 block text-[10px] leading-snug text-slate-500">{ofacUs.sourceLabel}</span>
               </div>
@@ -1575,8 +1611,8 @@ export const SanctionsScreeningPosture = ({ metrics, density }) => {
                     <div className="min-w-0">
                       <div className="text-[11px] font-bold text-slate-900">{u.listName}</div>
                       <div className="text-[10px] text-slate-500">
-                        {u.regulator} · pub {u.publishedAt?.replace("T", " ").replace("Z", " UTC")} → in{" "}
-                        {u.ingestedAt?.replace("T", " ").replace("Z", " UTC")}
+                        {u.regulator} · published {displayDateTime(u.publishedAt)} → ingested{" "}
+                        {displayDateTime(u.ingestedAt)}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
@@ -1957,7 +1993,8 @@ export const ForwardCoverageLens = ({ openDrawer }) => {
   const buckets = useMemo(() => {
     const acc = { fully_covered: [], thinly_covered: [], uncovered: [] };
     (obligations || []).forEach(o => {
-      const k = o.ocs?.coverageStatus;
+      // Same rule as the major gaps tracker: 0 mapped controls = Uncovered.
+      const k = coverageStatusFor(o);
       if (acc[k]) acc[k].push(o);
     });
     return acc;
@@ -1972,7 +2009,8 @@ export const ForwardCoverageLens = ({ openDrawer }) => {
       <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">Obligation coverage by status</h3>
-          <p className="text-[11px] text-slate-500">{(obligations || []).length} obligations · click a row to open the obligation drawer</p>
+          <p className="text-[11px] text-slate-500">{(obligations || []).length} obligations · click a row to open the obligation drawer · an obligation with no mapped control is Uncovered</p>
+          <ScoreLegend kinds={["OCS"]} />
         </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100">
@@ -1990,7 +2028,7 @@ export const ForwardCoverageLens = ({ openDrawer }) => {
                 <button key={o.id} onClick={() => openDrawer && openDrawer("obligation", o.id, "coverageMap")}
                   className="w-full text-left px-2 py-1.5 text-xs hover:bg-slate-50 rounded">
                   <div className="font-medium text-slate-900 truncate">{o.citationShort || o.citation}</div>
-                  <div className="text-[10px] text-slate-500 truncate">{o.regulator} · {(o.linkedControlIds || []).length} controls · OCS {o.ocs?.score ?? "—"}</div>
+                  <div className="text-[10px] text-slate-500 truncate">{o.regulator} · {(o.linkedControlIds || []).length} controls · <ScoreAbbr kind="OCS" /> {o.ocs?.score ?? "—"}</div>
                 </button>
               ))}
               {(buckets[b.key] || []).length === 0 && (
@@ -2097,7 +2135,7 @@ export const ReverseCoverageQuery = ({ openDrawer, setSelectedGSRId, setActiveSc
               <option key={c.id} value={c.id}>{c.id} — {c.title}</option>
             ))}
           </select>
-          {ctrl && <StatusBadge tone={ctrl.ces?.band || "neutral"} label={`CES ${ctrl.ces?.current ?? "—"}`} size="xs" />}
+          {ctrl && <span title={SCORE_LEGENDS.CES}><StatusBadge tone={ctrl.ces?.band || "neutral"} label={`CES ${ctrl.ces?.current ?? "—"}`} size="xs" /></span>}
         </div>
         {ctrl && (
           <p className="text-[11px] text-slate-600 mt-2 leading-relaxed">{ctrl.description}</p>
@@ -2118,7 +2156,7 @@ export const ReverseCoverageQuery = ({ openDrawer, setSelectedGSRId, setActiveSc
                 className="w-full text-left px-5 py-3 hover:bg-slate-50 transition">
                 <div className="text-xs font-semibold text-slate-900">{o.citationShort || o.citation}</div>
                 <div className="text-[11px] text-slate-600 line-clamp-2 mt-0.5">{o.requirementText}</div>
-                <div className="text-[10px] text-slate-500 mt-1">{o.regulator} · OCS {o.ocs?.score ?? "—"} · {o.ocs?.coverageStatus?.replace(/_/g, " ")}</div>
+                <div className="text-[10px] text-slate-500 mt-1">{o.regulator} · <ScoreAbbr kind="OCS" /> {o.ocs?.score ?? "—"} · {coverageStatusFor(o)?.replace(/_/g, " ")}</div>
               </button>
             ))}
           </div>
@@ -2205,7 +2243,7 @@ export const CoverageGapPanel = ({ setSelectedGSRId, setActiveScreen }) => {
                   {c ? (
                     <div className="text-[10px]">
                       <div className="font-semibold text-slate-900">{c.id}</div>
-                      <div className="text-slate-500">CES {c.ces?.current ?? "—"} {c.ces?.band ? `· ${c.ces.band}` : ""}</div>
+                      <div className="text-slate-500"><ScoreAbbr kind="CES" /> {c.ces?.current ?? "—"} {c.ces?.band ? `· ${c.ces.band}` : ""}</div>
                     </div>
                   ) : <div className="text-[10px] text-slate-500">no controls mapped</div>}
                 </div>
@@ -2267,7 +2305,7 @@ export const RegChangeImpactLineage = ({ openDrawer }) => {
             <h3 className="text-sm font-bold text-slate-900 mt-2">{item.title}</h3>
             <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">{item.summary}</p>
             <div className="text-[10px] text-slate-500 mt-1.5">
-              Published {item.publishedDate} · Owner {item.assessmentOwnerSMFId} · Target {item.targetCompletionDate}
+              Published {displayDate(item.publishedDate)} · Owner {item.assessmentOwnerSMFId} · Target {displayDate(item.targetCompletionDate)}
             </div>
           </>
         )}

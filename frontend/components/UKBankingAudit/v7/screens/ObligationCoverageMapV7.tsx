@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -29,7 +28,13 @@ const COVERAGE_LENSES_V6 = [
   { id: 'enforcement', label: 'Enforcement', sub: 'Notice → mechanism → your controls' },
 ];
 
-export function ObligationCoverageMapV7({ openDrawer, setActiveScreen, setSelectedGSRId }) {
+type ObligationCoverageMapV7Props = {
+  openDrawer?: (entityType: string, entityId: string, sourceScreen: string) => void;
+  setActiveScreen?: (screen: string) => void;
+  setSelectedGSRId?: (gsrId: string, cycleId: string) => void;
+};
+
+export function ObligationCoverageMapV7({ openDrawer, setActiveScreen, setSelectedGSRId }: ObligationCoverageMapV7Props) {
   const [activeLens, setActiveLens] = useState('forward');
 
   const enforcementNotices = useMemo(

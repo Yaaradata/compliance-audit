@@ -1,19 +1,18 @@
-// @ts-nocheck
 'use client';
 /* eslint-disable react/display-name */
 
-import React, { useState } from 'react';
+import React, { useState, type HTMLAttributes, type ReactNode } from 'react';
 
-const cls = (...c) => c.filter(Boolean).join(' ');
+const cls = (...c: Array<string | false | null | undefined | 0>) => c.filter(Boolean).join(' ');
 
-const fmtPct = (n, d = 1) => `${n.toFixed(d)}%`;
-const fmtNum = (n) => n?.toLocaleString?.('en-US') ?? n;
-const shortDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-const shortDateTime = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtPct = (n: number, d = 1) => `${n.toFixed(d)}%`;
+const fmtNum = (n: number | null | undefined) => n?.toLocaleString?.('en-US') ?? n;
+const shortDate = (iso: string | number | Date) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const shortDateTime = (iso: string | number | Date) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 // Map effectiveness/coverage/severity → semantic palette key
-const semanticBand = (key) => {
-  const map = {
+const semanticBand = (key: string | null | undefined) => {
+  const map: Record<string, string> = {
     high: 'red', medium: 'amber', low: 'green',
     red: 'red', amber: 'amber', green: 'green',
     effective: 'green', effective_with_obs: 'amber',
@@ -22,23 +21,27 @@ const semanticBand = (key) => {
     worsening: 'red', stable: 'amber', improving: 'green',
     pass: 'green', exception: 'red', override: 'amber', pending: 'slate'
   };
-  return map[key] || 'slate';
+  return map[String(key)] || 'slate';
 };
 
-const TONE = {
+type Tone = { fg: string; bg: string; ring: string; solid: string; softText: string; border: string };
+
+const TONE: Record<string, Tone> = {
   red:    { fg: 'text-rose-600 dark:text-rose-400',    bg: 'bg-rose-50 dark:bg-rose-950/40',       ring: 'ring-rose-200 dark:ring-rose-900/60',       solid: 'bg-rose-500',    softText: 'text-rose-700 dark:text-rose-300',    border: 'border-rose-200 dark:border-rose-900/60' },
   amber:  { fg: 'text-amber-600 dark:text-amber-400',  bg: 'bg-amber-50 dark:bg-amber-950/40',     ring: 'ring-amber-200 dark:ring-amber-900/60',     solid: 'bg-amber-500',   softText: 'text-amber-700 dark:text-amber-300',  border: 'border-amber-200 dark:border-amber-900/60' },
   green:  { fg: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40', ring: 'ring-emerald-200 dark:ring-emerald-900/60', solid: 'bg-emerald-500', softText: 'text-emerald-700 dark:text-emerald-300', border: 'border-emerald-200 dark:border-emerald-900/60' },
   slate:  { fg: 'text-slate-600 dark:text-slate-400',  bg: 'bg-slate-50 dark:bg-slate-900',         ring: 'ring-slate-200 dark:ring-slate-800',        solid: 'bg-slate-400',   softText: 'text-slate-700 dark:text-slate-300',   border: 'border-slate-200 dark:border-slate-800' }
 };
 
-const PERSONAS = {
+type Persona = { id: string; label: string; short: string; initials: string; defaultScreen: string };
+
+const PERSONAS: Record<string, Persona> = {
   cro:       { id: 'cro',       label: 'CRO / CAO',                     short: 'CRO',  initials: 'CR',  defaultScreen: 'risk_posture_cockpit' },
   risk_lead: { id: 'risk_lead', label: 'Risk / Compliance Leadership',  short: 'Risk', initials: 'RL',  defaultScreen: 'control_universe' },
   auditor:   { id: 'auditor',   label: 'Compliance / Audit Manager',    short: 'Audit',initials: 'AM',  defaultScreen: 'evidence_workbench' }
 };
 
-const SCREENS = {
+const SCREENS: Record<string, { label: string; persona: string }> = {
   risk_posture_cockpit:   { label: 'Risk Posture',          persona: 'cro' },
   what_changed:           { label: 'What Changed',          persona: 'cro' },
   control_universe:       { label: 'Control Health',        persona: 'risk_lead' },
@@ -52,7 +55,7 @@ const SCREENS = {
 // ICONS — inline SVG, sized by Tailwind class on parent
 // ────────────────────────────────────────────────────────────────────────────
 
-const I = (path, opts = {}) => (props) => (
+const I = (path: ReactNode, opts: { fill?: string; sw?: number } = {}) => (props: { className?: string }) => (
   <svg
     viewBox="0 0 24 24"
     fill={opts.fill || 'none'}
@@ -99,7 +102,12 @@ const Icons = {
 // PRIMITIVES
 // ────────────────────────────────────────────────────────────────────────────
 
-const Card = ({ className, children, padded = true, ...rest }) => (
+const Card = ({
+  className,
+  children,
+  padded = true,
+  ...rest
+}: { className?: string; children?: ReactNode; padded?: boolean } & HTMLAttributes<HTMLDivElement>) => (
   <div className={cls(
     'rounded-lg border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800',
     padded && 'p-4',
@@ -109,7 +117,7 @@ const Card = ({ className, children, padded = true, ...rest }) => (
   </div>
 );
 
-const SectionTitle = ({ children, sub, action }) => (
+const SectionTitle = ({ children, sub, action }: { children?: ReactNode; sub?: ReactNode; action?: ReactNode }) => (
   <div className="flex items-end justify-between mb-3">
     <div>
       <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 tracking-tight">{children}</h3>
@@ -119,11 +127,11 @@ const SectionTitle = ({ children, sub, action }) => (
   </div>
 );
 
-const Mono = ({ children, className }) => (
+const Mono = ({ children, className }: { children?: ReactNode; className?: string }) => (
   <span className={cls('font-mono text-[11px] tracking-tight', className)}>{children}</span>
 );
 
-const StatusBadge = ({ status, children, size = 'sm' }) => {
+const StatusBadge = ({ status, children, size = 'sm' }: { status: string; children?: ReactNode; size?: string }) => {
   const tone = TONE[semanticBand(status)] || TONE.slate;
   return (
     <span className={cls(
@@ -137,7 +145,7 @@ const StatusBadge = ({ status, children, size = 'sm' }) => {
   );
 };
 
-const BandPill = ({ band, value, label }) => {
+const BandPill = ({ band, value, label }: { band: string; value?: ReactNode; label?: ReactNode }) => {
   const tone = TONE[semanticBand(band)] || TONE.slate;
   return (
     <div className={cls('inline-flex items-center gap-2 rounded-md border px-2.5 py-1', tone.bg, tone.border)}>
@@ -148,7 +156,7 @@ const BandPill = ({ band, value, label }) => {
   );
 };
 
-const HashBadge = ({ verified, hash }) => (
+const HashBadge = ({ verified, hash }: { verified: boolean; hash?: string | null }) => (
   <span className={cls(
     'inline-flex items-center gap-1 rounded px-1.5 py-0.5 border text-[10px]',
     verified
@@ -160,13 +168,13 @@ const HashBadge = ({ verified, hash }) => (
   </span>
 );
 
-const TrendIndicator = ({ trend, value }) => {
+const TrendIndicator = ({ trend, value }: { trend: string; value?: ReactNode }) => {
   if (trend === 'worsening') return <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 text-xs"><Icons.TrendUp className="w-3.5 h-3.5" /> {value}</span>;
   if (trend === 'improving') return <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs"><Icons.TrendDown className="w-3.5 h-3.5" /> {value}</span>;
   return <span className="inline-flex items-center gap-1 text-slate-500 text-xs">— {value}</span>;
 };
 
-const Confidence = ({ value }) => {
+const Confidence = ({ value }: { value: number }) => {
   const pct = Math.round(value * 100);
   return (
     <span className="inline-flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
@@ -182,7 +190,19 @@ const Confidence = ({ value }) => {
 // SPARKLINE / MICRO-VIZ
 // ────────────────────────────────────────────────────────────────────────────
 
-const Sparkline = ({ data, height = 32, stroke, fill, className }) => {
+const Sparkline = ({
+  data,
+  height = 32,
+  stroke,
+  fill,
+  className,
+}: {
+  data?: number[] | null;
+  height?: number;
+  stroke?: string;
+  fill?: string;
+  className?: string;
+}) => {
   if (!data || data.length === 0) return null;
   const w = 100, h = height;
   const max = Math.max(...data), min = Math.min(...data);
@@ -206,7 +226,31 @@ const Sparkline = ({ data, height = 32, stroke, fill, className }) => {
 // AI INSIGHT CARD
 // ────────────────────────────────────────────────────────────────────────────
 
-const AIInsightCard = ({ insight, onAct, onDrillEntity, dense = false }) => {
+/** Fields of an AI insight that the card reads. */
+type InsightLike = {
+  severity: string;
+  type: string;
+  title: string;
+  summary: string;
+  confidence: number;
+  counterfactual?: string | null;
+  modelId: string;
+  modelVersion: string | number;
+  sourceRecordIds?: string[];
+  relatedEntityIds?: string[];
+};
+
+const AIInsightCard = <T extends InsightLike>({
+  insight,
+  onAct,
+  onDrillEntity,
+  dense = false,
+}: {
+  insight: T;
+  onAct?: (insight: T) => void;
+  onDrillEntity?: (entityId: string) => void;
+  dense?: boolean;
+}) => {
   const [expanded, setExpanded] = useState(false);
   const tone = TONE[semanticBand(insight.severity)] || TONE.slate;
   return (
@@ -248,7 +292,7 @@ const AIInsightCard = ({ insight, onAct, onDrillEntity, dense = false }) => {
             <span>·</span>
             <span>{insight.sourceRecordIds?.length || 0} records</span>
           </div>
-          {insight.relatedEntityIds?.length > 0 && (
+          {(insight.relatedEntityIds?.length ?? 0) > 0 && insight.relatedEntityIds && (
             <div className="flex flex-wrap gap-1 pt-1">
               {insight.relatedEntityIds.slice(0, 4).map(eid => (
                 <button
@@ -279,7 +323,23 @@ const AIInsightCard = ({ insight, onAct, onDrillEntity, dense = false }) => {
 // METRIC CARD
 // ────────────────────────────────────────────────────────────────────────────
 
-const MetricCard = ({ label, value, band, trend, sub, sparkData, onClick }) => {
+const MetricCard = ({
+  label,
+  value,
+  band,
+  trend,
+  sub,
+  sparkData,
+  onClick,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  band?: string | null;
+  trend?: string | null;
+  sub?: ReactNode;
+  sparkData?: number[] | null;
+  onClick?: () => void;
+}) => {
   const tone = band ? TONE[semanticBand(band)] : TONE.slate;
   return (
     <button
@@ -311,7 +371,7 @@ const MetricCard = ({ label, value, band, trend, sub, sparkData, onClick }) => {
 // HEATMAP GRID  (Risk Domain × Week)
 // ────────────────────────────────────────────────────────────────────────────
 
-const heatColor = (v) => {
+const heatColor = (v: number) => {
   // 0..100 → green..amber..red
   if (v >= 70) return 'bg-rose-500/80 dark:bg-rose-500/70';
   if (v >= 60) return 'bg-rose-400/70 dark:bg-rose-500/55';
@@ -321,7 +381,15 @@ const heatColor = (v) => {
   return 'bg-emerald-400/60 dark:bg-emerald-500/30';
 };
 
-const HeatmapGrid = ({ rows, weeks, onCellClick }) => {
+const HeatmapGrid = ({
+  rows,
+  weeks,
+  onCellClick,
+}: {
+  rows: { id: string; label: ReactNode; values: number[] }[];
+  weeks: number;
+  onCellClick?: (rowId: string, weekIndex: number | null) => void;
+}) => {
   return (
     <div className="overflow-x-auto">
       <div className="inline-block min-w-full">
@@ -363,7 +431,17 @@ const HeatmapGrid = ({ rows, weeks, onCellClick }) => {
 // TREEMAP — process-grouped controls; tile color = effectiveness band
 // ────────────────────────────────────────────────────────────────────────────
 
-const Treemap = ({ groups, onTileClick }) => {
+const Treemap = ({
+  groups,
+  onTileClick,
+}: {
+  groups: {
+    id: string;
+    label: ReactNode;
+    tiles: { id: string; label: ReactNode; weight: number; band: string; score: ReactNode }[];
+  }[];
+  onTileClick?: (tileId: string) => void;
+}) => {
   return (
     <div className="space-y-2">
       {groups.map(group => {
@@ -410,7 +488,15 @@ const Treemap = ({ groups, onTileClick }) => {
 // CLUSTER BUBBLE — root cause clusters
 // ────────────────────────────────────────────────────────────────────────────
 
-const ClusterBubble = ({ clusters, selectedId, onSelect }) => {
+const ClusterBubble = ({
+  clusters,
+  selectedId,
+  onSelect,
+}: {
+  clusters: { id: string; name: ReactNode; issueIds: string[]; severitySkew: string }[];
+  selectedId?: string | null;
+  onSelect?: (clusterId: string) => void;
+}) => {
   const sizes = clusters.map(c => c.issueIds.length);
   const maxSize = Math.max(...sizes);
   return (

@@ -77,7 +77,7 @@ function AgentTiles() {
   const tiles: [string, string, string][] = [
     ["Agents", fmt.n(a.agents), "on the roster"],
     ["Checks this week", fmt.n(a.checksThisWeek), "all agents"],
-    ["Findings", fmt.n(a.findings), "this quarter"],
+    ["Findings", fmt.n(a.findings), "since 1 Oct"],
     ["Drafts with CRO", fmt.n(a.drafts), "waiting for a person"],
     ["Without approval", fmt.n(a.withoutApproval), "actions this quarter"],
     ["Pack preparation", `${a.packHours} h`, `was ${a.packHoursWas} h`],
@@ -110,7 +110,7 @@ function AgentFindings() {
           f.finding,
           <AiTag key="a" label={agentName(f.agentId)} />,
           <span key="d" className="tabular-nums">
-            {f.flagged === "this quarter" ? "Q3" : f.flagged}
+            {f.flagged}
           </span>,
           <span key="w" className="text-xs text-slate-500">
             {f.status}

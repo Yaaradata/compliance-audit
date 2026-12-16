@@ -3,6 +3,7 @@
 'use client';
 
 import { useState } from 'react';
+import { displayDate } from '@/lib/ukbankingaudit/v8/alignedFormat';
 import {
   personas,
   crsaAttestationCycles,
@@ -75,7 +76,7 @@ export function CRSACycleCockpitV8({
                 {focalCycle.id} · {focalCycle.periodLabel}
               </h2>
               <p className="mt-1 text-xs text-slate-600">
-                Owner {focalCycle.ownerSMFId} · due {focalCycle.dueDate} · source template{' '}
+                Owner {focalCycle.ownerSMFId} · due {displayDate(focalCycle.dueDate)} · source template{' '}
                 <span className="font-mono">{focalCycle.sourceTemplateRef}</span>
               </p>
             </div>

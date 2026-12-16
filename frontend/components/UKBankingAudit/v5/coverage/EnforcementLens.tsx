@@ -22,25 +22,18 @@ type Props = {
   openDrawer?: (entityType: string, entityId: string, sourceScreen: string) => void;
 };
 
-/**
- * Sixth lens — reuses the reg-change lineage layout with enforcement notices as root nodes.
- * Traversal: Precedent → mechanism tags → CRSA → GSR → controls.
- */
-export function EnforcementLens({ notices, openDrawer }: Props) {
-  const [pickedId, setPickedId] = useState(notices[0]?.id ?? null);
-  const item = useMemo(() => notices.find((n) => n.id === pickedId), [notices, pickedId]);
-
-  const LineageRow = ({
-    label,
-    ids,
-    onClickId,
-    count,
-  }: {
-    label: string;
-    ids: string[];
-    onClickId?: (id: string) => void;
-    count?: number;
-  }) => (
+function LineageRow({
+  label,
+  ids,
+  onClickId,
+  count,
+}: {
+  label: string;
+  ids: string[];
+  onClickId?: (id: string) => void;
+  count?: number;
+}) {
+  return (
     <div className="rounded-md border border-slate-200 bg-white p-3">
       <div className="mb-1.5 flex items-center justify-between">
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
@@ -64,6 +57,15 @@ export function EnforcementLens({ notices, openDrawer }: Props) {
       )}
     </div>
   );
+}
+
+/**
+ * Sixth lens — reuses the reg-change lineage layout with enforcement notices as root nodes.
+ * Traversal: Precedent → mechanism tags → CRSA → GSR → controls.
+ */
+export function EnforcementLens({ notices, openDrawer }: Props) {
+  const [pickedId, setPickedId] = useState(notices[0]?.id ?? null);
+  const item = useMemo(() => notices.find((n) => n.id === pickedId), [notices, pickedId]);
 
   if (!notices.length) {
     return (

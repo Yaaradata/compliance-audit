@@ -32,8 +32,15 @@ export function RegIntelMaterialityRing({
   const targetOffset = circumference * (1 - Math.min(100, Math.max(0, score)) / 100);
   const [dashOffset, setDashOffset] = useState(circumference);
 
-  useEffect(() => {
+  // Restart the sweep from empty when the inputs change (adjusted during render, not in an effect).
+  const animKey = JSON.stringify([circumference, targetOffset, score]);
+  const [prevAnimKey, setPrevAnimKey] = useState(animKey);
+  if (animKey !== prevAnimKey) {
+    setPrevAnimKey(animKey);
     setDashOffset(circumference);
+  }
+
+  useEffect(() => {
     const id = requestAnimationFrame(() => setDashOffset(targetOffset));
     return () => cancelAnimationFrame(id);
   }, [circumference, targetOffset, score]);

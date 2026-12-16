@@ -1,14 +1,62 @@
-// @ts-nocheck
 'use client';
 /* eslint-disable react/no-unescaped-entities, @typescript-eslint/no-unused-vars */
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, type ReactNode } from 'react';
 import mockData from '@/lib/usbankingaudit/mockData';
 import {
-  cls, fmtNum, shortDateTime, shortDate, semanticBand, heatColor, TONE, PERSONAS, SCREENS, Icons, Card, SectionTitle, Mono, StatusBadge, BandPill, AIInsightCard, MetricCard, HeatmapGrid, Treemap, ClusterBubble, HashBadge, TrendIndicator, Sparkline, Confidence,
+  cls, fmtNum, fmtPct, shortDateTime, shortDate, semanticBand, heatColor, TONE, PERSONAS, SCREENS, Icons, Card, SectionTitle, Mono, StatusBadge, BandPill, AIInsightCard, MetricCard, HeatmapGrid, Treemap, ClusterBubble, HashBadge, TrendIndicator, Sparkline, Confidence,
 } from './shared';
 
+type ControlInstance = (typeof mockData.controlInstances)[number];
+type Issue = (typeof mockData.issues)[number];
+type AiInsight = (typeof mockData.aiInsights)[number];
+
+/** One entry on the drill-down stack. */
+type DrillFrame = { entityType: string; entityId: string; screenContext: string; asOfDate: string; panelType: string };
+type DrillOpts = { screenContext?: string; panelType?: string };
+
+type TestRun = {
+  runId: string;
+  controlId: string;
+  sampleSize: number;
+  passes: number;
+  exceptions: number;
+  noEvidence: number;
+  passRate: string;
+  runAt: string;
+  sample: ControlInstance[];
+};
+
+/** Drops missing lookups, like `.filter(Boolean)`, but keeps the element type. */
+const isPresent = <T,>(v: T | null | undefined): v is T => Boolean(v);
+
+/** Pushes `item` onto the list stored under `key`, creating the list on first use. */
+function pushToMapList<K, V>(map: Map<K, V[]>, key: K, item: V) {
+  let list = map.get(key);
+  if (!list) {
+    list = [];
+    map.set(key, list);
+  }
+  list.push(item);
+}
+
+type Ctx = ReturnType<typeof usePrototypeCtx>;
+
 export default function RiskCompliancePrototype() {
+  const ctx = usePrototypeCtx();
+
+  return (
+    <div className={cls(
+      'min-h-screen font-sans antialiased',
+      'bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100'
+    )}>
+      <AppShell ctx={ctx} />
+    </div>
+  );
+}
+
+/** All prototype state and navigation actions, shared with every screen as `ctx`. */
+function usePrototypeCtx() {
   const [dark, setDark] = useState(true);
   useEffect(() => {
     if (dark) document.documentElement.classList.add('dark');
@@ -17,13 +65,13 @@ export default function RiskCompliancePrototype() {
 
   const [activePersona, setActivePersona] = useState('cro');
   const [activeScreen, setActiveScreen] = useState('risk_posture_cockpit');
-  const [drillStack, setDrillStack] = useState([]);
+  const [drillStack, setDrillStack] = useState<DrillFrame[]>([]);
   const [activePanel, setActivePanel] = useState('none'); // 'drill' | 'lineage' | 'none'
   const [timeAsOf, setTimeAsOf] = useState('2026-04-25');
   const [jurisdiction, setJurisdiction] = useState('us');
   const [searchQuery, setSearchQuery] = useState('');
-  const [filters, setFilters] = useState({});
-  const [workpaperItems, setWorkpaperItems] = useState([]);
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [workpaperItems, setWorkpaperItems] = useState<string[]>([]);
 
   const idx = useMemo(() => {
     const risksById = new Map(mockData.risks.map(r => [r.id, r]));
@@ -34,25 +82,22 @@ export default function RiskCompliancePrototype() {
     const processesById = new Map(mockData.processes.map(p => [p.id, p]));
     const evidenceById = new Map(mockData.evidence.map(e => [e.id, e]));
     const ciById = new Map(mockData.controlInstances.map(ci => [ci.id, ci]));
-    const ciByControl = new Map();
+    const ciByControl = new Map<string, ControlInstance[]>();
     mockData.controlInstances.forEach(ci => {
-      if (!ciByControl.has(ci.controlId)) ciByControl.set(ci.controlId, []);
-      ciByControl.get(ci.controlId).push(ci);
+      pushToMapList(ciByControl, ci.controlId, ci);
     });
-    const issuesByControl = new Map();
+    const issuesByControl = new Map<string, Issue[]>();
     mockData.issues.forEach(i => i.relatedControlIds.forEach(cid => {
-      if (!issuesByControl.has(cid)) issuesByControl.set(cid, []);
-      issuesByControl.get(cid).push(i);
+      pushToMapList(issuesByControl, cid, i);
     }));
-    const insightsByEntity = new Map();
+    const insightsByEntity = new Map<string, AiInsight[]>();
     mockData.aiInsights.forEach(ins => (ins.relatedEntityIds || []).forEach(eid => {
-      if (!insightsByEntity.has(eid)) insightsByEntity.set(eid, []);
-      insightsByEntity.get(eid).push(ins);
+      pushToMapList(insightsByEntity, eid, ins);
     }));
     return { risksById, controlsById, obligationsById, issuesById, clustersById, processesById, evidenceById, ciById, ciByControl, issuesByControl, insightsByEntity };
   }, []);
 
-  const drillTo = useCallback((entityType, entityId, opts = {}) => {
+  const drillTo = useCallback((entityType: string, entityId: string, opts: DrillOpts = {}) => {
     setDrillStack(prev => [...prev, { entityType, entityId, screenContext: opts.screenContext || activeScreen, asOfDate: timeAsOf, panelType: opts.panelType || 'drill_panel' }]);
     setActivePanel(opts.panelType === 'lineage_panel' ? 'lineage' : 'drill');
   }, [activeScreen, timeAsOf]);
@@ -70,11 +115,11 @@ export default function RiskCompliancePrototype() {
     setActivePanel('none');
   }, []);
 
-  const gotoFrame = useCallback((idx) => {
+  const gotoFrame = useCallback((idx: number) => {
     setDrillStack(prev => prev.slice(0, idx + 1));
   }, []);
 
-  const drillByEntityId = useCallback((entityId) => {
+  const drillByEntityId = useCallback((entityId: string) => {
     if (!entityId) return;
     if (entityId.startsWith('R-')) drillTo('risk', entityId);
     else if (entityId.startsWith('OBL-')) drillTo('obligation', entityId);
@@ -86,18 +131,18 @@ export default function RiskCompliancePrototype() {
     else drillTo('control', entityId);
   }, [drillTo]);
 
-  const switchPersona = useCallback((personaId) => {
+  const switchPersona = useCallback((personaId: string) => {
     setActivePersona(personaId);
     setActiveScreen(PERSONAS[personaId].defaultScreen);
     // drill stack persists across persona switch (the magic of cross-persona handoff)
   }, []);
 
-  const switchScreen = useCallback((screenId) => {
+  const switchScreen = useCallback((screenId: string) => {
     setActiveScreen(screenId);
     clearDrill();
   }, [clearDrill]);
 
-  const toggleWorkpaper = useCallback((id) => {
+  const toggleWorkpaper = useCallback((id: string) => {
     setWorkpaperItems(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
   }, []);
 
@@ -109,18 +154,10 @@ export default function RiskCompliancePrototype() {
     workpaperItems, toggleWorkpaper,
     dark, setDark
   };
-
-  return (
-    <div className={cls(
-      'min-h-screen font-sans antialiased',
-      'bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100'
-    )}>
-      <AppShell ctx={ctx} />
-    </div>
-  );
+  return ctx;
 }
 
-function AppShell({ ctx }) {
+function AppShell({ ctx }: { ctx: Ctx }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const expandSidebar = useCallback(() => setSidebarOpen(true), []);
   const collapseSidebar = useCallback(() => setSidebarOpen(false), []);
@@ -149,9 +186,9 @@ function AppShell({ ctx }) {
   );
 }
 
-function Sidebar({ ctx, open, onMouseEnter, onMouseLeave }) {
+function Sidebar({ ctx, open, onMouseEnter, onMouseLeave }: { ctx: Ctx; open: boolean; onMouseEnter: () => void; onMouseLeave: () => void }) {
   const navItems = useMemo(() => Object.entries(SCREENS).filter(([_, s]) => s.persona === ctx.activePersona), [ctx.activePersona]);
-  const screenIcons = {
+  const screenIcons: Record<string, (typeof Icons)['Shield']> = {
     risk_posture_cockpit: Icons.Shield, what_changed: Icons.Activity,
     control_universe: Icons.Layers, obligation_coverage: Icons.Network, issue_intelligence: Icons.AlertTri,
     evidence_workbench: Icons.Doc, reperformance_console: Icons.Beaker
@@ -224,7 +261,7 @@ function Sidebar({ ctx, open, onMouseEnter, onMouseLeave }) {
   );
 }
 
-function TopBar({ ctx }) {
+function TopBar({ ctx }: { ctx: Ctx }) {
   return (
     <header className="h-14 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-5 flex items-center gap-4">
       <PersonaSwitcher ctx={ctx} />
@@ -278,7 +315,7 @@ function TopBar({ ctx }) {
   );
 }
 
-function PersonaSwitcher({ ctx }) {
+function PersonaSwitcher({ ctx }: { ctx: Ctx }) {
   const [open, setOpen] = useState(false);
   const persona = PERSONAS[ctx.activePersona];
   return (
@@ -318,7 +355,7 @@ function PersonaSwitcher({ ctx }) {
   );
 }
 
-function DrillBreadcrumb({ ctx }) {
+function DrillBreadcrumb({ ctx }: { ctx: Ctx }) {
   if (ctx.drillStack.length === 0) {
     return <div className="text-[12px] text-slate-500 dark:text-slate-500">{SCREENS[ctx.activeScreen].label}</div>;
   }
@@ -350,12 +387,12 @@ function DrillBreadcrumb({ ctx }) {
 // AI INSIGHT RAIL (right side, persona-tuned)
 // ────────────────────────────────────────────────────────────────────────────
 
-function AIInsightRail({ ctx }) {
+function AIInsightRail({ ctx }: { ctx: Ctx }) {
   const insights = useMemo(() => {
     return mockData.aiInsights
       .filter(i => i.personaRelevance?.includes(ctx.activePersona))
       .sort((a, b) => {
-        const sevOrder = { high: 0, medium: 1, low: 2 };
+        const sevOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
         return (sevOrder[a.severity] - sevOrder[b.severity]) || (b.confidence - a.confidence);
       })
       .slice(0, 8);
@@ -391,7 +428,7 @@ function AIInsightRail({ ctx }) {
 // ACTION DOCK
 // ────────────────────────────────────────────────────────────────────────────
 
-function ActionDock({ ctx }) {
+function ActionDock({ ctx }: { ctx: Ctx }) {
   const actions = useMemo(() => {
     if (ctx.activePersona === 'cro') {
       return [
@@ -442,7 +479,7 @@ function ActionDock({ ctx }) {
 // SCREEN ROUTER
 // ────────────────────────────────────────────────────────────────────────────
 
-function ScreenRouter({ ctx }) {
+function ScreenRouter({ ctx }: { ctx: Ctx }) {
   switch (ctx.activeScreen) {
     case 'risk_posture_cockpit':  return <RiskPostureCockpit ctx={ctx} />;
     case 'what_changed':          return <WhatChangedView ctx={ctx} />;
@@ -455,7 +492,7 @@ function ScreenRouter({ ctx }) {
   }
 }
 
-const ScreenHeader = ({ title, sub, action }) => (
+const ScreenHeader = ({ title, sub, action }: { title: ReactNode; sub?: ReactNode; action?: ReactNode }) => (
   <div className="flex items-end justify-between mb-5">
     <div>
       <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{title}</h1>
@@ -469,11 +506,11 @@ const ScreenHeader = ({ title, sub, action }) => (
 // 1. RISK POSTURE COCKPIT
 // ────────────────────────────────────────────────────────────────────────────
 
-function RiskPostureCockpit({ ctx }) {
+function RiskPostureCockpit({ ctx }: { ctx: Ctx }) {
   // Domain heatmap synth: avg exposure per domain across 13 weeks
   const heatmapRows = useMemo(() => {
     const domains = ['financial_crime', 'operational', 'model', 'compliance_conduct', 'third_party'];
-    const labels = { financial_crime: 'Financial Crime', operational: 'Operational', model: 'Model Risk', compliance_conduct: 'Compliance & Conduct', third_party: 'Third Party' };
+    const labels: Record<string, string> = { financial_crime: 'Financial Crime', operational: 'Operational', model: 'Model Risk', compliance_conduct: 'Compliance & Conduct', third_party: 'Third Party' };
     return domains.map(d => {
       const drisks = mockData.risks.filter(r => r.domain === d);
       const avg = drisks.reduce((s, r) => s + r.exposureScore, 0) / Math.max(drisks.length, 1);
@@ -640,7 +677,7 @@ function RiskPostureCockpit({ ctx }) {
 // 2. WHAT CHANGED THIS WEEK
 // ────────────────────────────────────────────────────────────────────────────
 
-function WhatChangedView({ ctx }) {
+function WhatChangedView({ ctx }: { ctx: Ctx }) {
   const narrative = mockData.aiInsights.find(i => i.type === 'what_changed' && i.title.includes('2026-04-19')) || mockData.aiInsights.find(i => i.type === 'what_changed');
   const anomalies = mockData.aiInsights.filter(i => i.type === 'anomaly');
   const movers = [
@@ -762,18 +799,18 @@ function WhatChangedView({ ctx }) {
 // 3. CONTROL HEALTH UNIVERSE
 // ────────────────────────────────────────────────────────────────────────────
 
-function ControlUniverse({ ctx }) {
+const PROCESS_ORDER = [
+  'Wire Payments',
+  'Customer Onboarding',
+  'AML Alert Disposition',
+  'Vendor Onboarding',
+  'Model Validation',
+  'Loan Origination'
+];
+
+function ControlUniverse({ ctx }: { ctx: Ctx }) {
   const [processFilter, setProcessFilter] = useState('all');
   const [bandFilter, setBandFilter] = useState('all');
-  const PROCESS_ORDER = [
-    'Wire Payments',
-    'Customer Onboarding',
-    'AML Alert Disposition',
-    'Vendor Onboarding',
-    'Model Validation',
-    'Loan Origination'
-  ];
-
   const filteredControls = useMemo(() => {
     return mockData.controls.filter(c => {
       if (processFilter !== 'all' && c.processId !== processFilter) return false;
@@ -783,7 +820,7 @@ function ControlUniverse({ ctx }) {
   }, [processFilter, bandFilter]);
 
   const processRows = useMemo(() => {
-    const resolveProcess = (name) =>
+    const resolveProcess = (name: string) =>
       mockData.processes.find((p) => p.name.toLowerCase() === name.toLowerCase())
       || mockData.processes.find((p) => p.name.toLowerCase().includes(name.toLowerCase()));
 
@@ -805,7 +842,7 @@ function ControlUniverse({ ctx }) {
     () => filteredControls.filter((c) => c.effectivenessScore < 70).sort((a, b) => a.effectivenessScore - b.effectivenessScore),
     [filteredControls]
   );
-  const shortControlId = useCallback((id) => id.split('-').slice(-1)[0] || id, []);
+  const shortControlId = useCallback((id: string) => id.split('-').slice(-1)[0] || id, []);
 
   return (
     <div className="space-y-5">
@@ -969,13 +1006,13 @@ function ControlUniverse({ ctx }) {
   );
 }
 
-const idxFindProc = (id) => mockData.processes.find(p => p.id === id)?.name || id;
+const idxFindProc = (id: string) => mockData.processes.find(p => p.id === id)?.name || id;
 
 // ────────────────────────────────────────────────────────────────────────────
 // 4. OBLIGATION COVERAGE MAP
 // ────────────────────────────────────────────────────────────────────────────
 
-function ObligationCoverageMap({ ctx }) {
+function ObligationCoverageMap({ ctx }: { ctx: Ctx }) {
   const stats = useMemo(() => {
     const total = mockData.obligations.length;
     const fully = mockData.obligations.filter(o => o.coverageStatus === 'fully_covered').length;
@@ -1106,13 +1143,13 @@ function ObligationCoverageMap({ ctx }) {
 // 5. ISSUE INTELLIGENCE
 // ────────────────────────────────────────────────────────────────────────────
 
-function IssueIntelligence({ ctx }) {
+function IssueIntelligence({ ctx }: { ctx: Ctx }) {
   const [selectedClusterId, setSelectedClusterId] = useState('CLUSTER-CAPACITY');
   const cluster = ctx.idx.clustersById.get(selectedClusterId);
-  const clusterIssues = useMemo(() => cluster ? cluster.issueIds.map(id => ctx.idx.issuesById.get(id)).filter(Boolean) : [], [cluster, ctx.idx]);
+  const clusterIssues = useMemo(() => cluster ? cluster.issueIds.map(id => ctx.idx.issuesById.get(id)).filter(isPresent) : [], [cluster, ctx.idx]);
 
   const agingBuckets = useMemo(() => {
-    const buckets = { '0-30': [], '31-60': [], '61-90': [], '90+': [] };
+    const buckets: Record<string, Issue[]> = { '0-30': [], '31-60': [], '61-90': [], '90+': [] };
     mockData.issues.forEach(i => {
       if (i.daysOpen <= 30) buckets['0-30'].push(i);
       else if (i.daysOpen <= 60) buckets['31-60'].push(i);
@@ -1227,14 +1264,14 @@ function IssueIntelligence({ ctx }) {
 // 6. EVIDENCE WORKBENCH
 // ────────────────────────────────────────────────────────────────────────────
 
-function EvidenceWorkbench({ ctx }) {
+function EvidenceWorkbench({ ctx }: { ctx: Ctx }) {
   const [focalControlId, setFocalControlId] = useState('AML-C002');
   const focal = ctx.idx.controlsById.get(focalControlId);
   const focalCIs = useMemo(() => (ctx.idx.ciByControl.get(focalControlId) || []).slice(-130), [focalControlId, ctx.idx]);
 
   // Grid: 13 weeks × 10 cells per week. Bucket the instances.
   const lattice = useMemo(() => {
-    const buckets = Array.from({ length: 13 }, () => []);
+    const buckets = Array.from({ length: 13 }, (): ControlInstance[] => []);
     focalCIs.forEach(ci => {
       const days = (new Date('2026-04-25').getTime() - new Date(ci.timestamp).getTime()) / (24 * 60 * 60 * 1000);
       const week = Math.min(12, Math.max(0, Math.floor(days / 7)));
@@ -1377,10 +1414,10 @@ function EvidenceWorkbench({ ctx }) {
 // 7. REPERFORMANCE CONSOLE
 // ────────────────────────────────────────────────────────────────────────────
 
-function ReperformanceConsole({ ctx }) {
+function ReperformanceConsole({ ctx }: { ctx: Ctx }) {
   const [testControlId, setTestControlId] = useState('AML-C002');
   const [testWindow, setTestWindow] = useState('13w');
-  const [testRun, setTestRun] = useState(null);
+  const [testRun, setTestRun] = useState<TestRun | null>(null);
 
   const control = ctx.idx.controlsById.get(testControlId);
   const candidates = useMemo(() => (ctx.idx.ciByControl.get(testControlId) || []).slice(-200), [testControlId, ctx.idx]);
@@ -1530,7 +1567,7 @@ function ReperformanceConsole({ ctx }) {
 // DRILL DOWN PANEL
 // ────────────────────────────────────────────────────────────────────────────
 
-function DrillDownPanel({ ctx }) {
+function DrillDownPanel({ ctx }: { ctx: Ctx }) {
   const frame = ctx.drillStack[ctx.drillStack.length - 1];
   if (!frame) return null;
 
@@ -1558,11 +1595,11 @@ function DrillDownPanel({ ctx }) {
   );
 }
 
-function DrillContent({ frame, ctx }) {
+function DrillContent({ frame, ctx }: { frame: DrillFrame; ctx: Ctx }) {
   if (frame.entityType === 'risk') {
     const r = ctx.idx.risksById.get(frame.entityId);
     if (!r) return null;
-    const linkedControls = r.linkedControlIds.map(id => ctx.idx.controlsById.get(id)).filter(Boolean);
+    const linkedControls = r.linkedControlIds.map(id => ctx.idx.controlsById.get(id)).filter(isPresent);
     return (
       <div className="space-y-4">
         <div>
@@ -1703,6 +1740,8 @@ function DrillContent({ frame, ctx }) {
     const ci = ctx.idx.ciById.get(frame.entityId);
     if (!ci) return null;
     const c = ctx.idx.controlsById.get(ci.controlId);
+    // Every generated instance belongs to a control in the same dataset.
+    if (!c) return null;
     return (
       <div className="space-y-4">
         <div>
@@ -1885,7 +1924,7 @@ function DrillContent({ frame, ctx }) {
   if (frame.entityType === 'cluster') {
     const cluster = ctx.idx.clustersById.get(frame.entityId);
     if (!cluster) return null;
-    const issues = cluster.issueIds.map(id => ctx.idx.issuesById.get(id)).filter(Boolean);
+    const issues = cluster.issueIds.map(id => ctx.idx.issuesById.get(id)).filter(isPresent);
     return (
       <div className="space-y-4">
         <div>
@@ -1976,14 +2015,14 @@ function DrillContent({ frame, ctx }) {
 // LINEAGE PANEL — wider, shows full provenance chain
 // ────────────────────────────────────────────────────────────────────────────
 
-function LineagePanel({ ctx }) {
+function LineagePanel({ ctx }: { ctx: Ctx }) {
   const frame = ctx.drillStack[ctx.drillStack.length - 1];
   if (!frame || frame.entityType !== 'evidence') return null;
   const ev = ctx.idx.evidenceById.get(frame.entityId);
   if (!ev) return null;
   const ci = ev.controlInstanceIds[0] ? ctx.idx.ciById.get(ev.controlInstanceIds[0]) : null;
   const c = ci ? ctx.idx.controlsById.get(ci.controlId) : null;
-  const obls = c ? c.obligationIds.map(oid => ctx.idx.obligationsById.get(oid)).filter(Boolean) : [];
+  const obls = c ? c.obligationIds.map(oid => ctx.idx.obligationsById.get(oid)).filter(isPresent) : [];
   const inWorkpaper = ctx.workpaperItems.includes(ev.id);
 
   return (
@@ -2066,7 +2105,21 @@ function LineagePanel({ ctx }) {
   );
 }
 
-function LineageNode({ label, id, hint, onClick, indent = 0, terminal }) {
+function LineageNode({
+  label,
+  id,
+  hint,
+  onClick,
+  indent = 0,
+  terminal,
+}: {
+  label: string;
+  id?: string;
+  hint?: string;
+  onClick?: () => void;
+  indent?: number;
+  terminal?: boolean;
+}) {
   return (
     <button
       onClick={onClick}

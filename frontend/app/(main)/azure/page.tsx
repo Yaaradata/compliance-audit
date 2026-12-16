@@ -82,6 +82,7 @@ export default function AzureConnectPage() {
     const p = new URLSearchParams(window.location.search);
     const st = p.get("azure_oauth");
     if (st === "success") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs state from the OAuth redirect query string on load
       setMessage({
         type: "success",
         text: "Microsoft sign-in completed. If verification succeeded, you can open the dashboard.",

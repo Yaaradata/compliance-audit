@@ -65,7 +65,9 @@ test("appetite thresholds present on EDD, alert tiers, sanctions hold, training,
   assert.ok(EDD_PAST_DUE_APPETITE.appetite > 0);
   assert.ok(EDD_PAST_DUE_APPETITE.redThreshold > EDD_PAST_DUE_APPETITE.appetite);
   assert.equal(eddPastDueBand(0), "green");
-  assert.equal(eddPastDueBand(5), "amber");
+  // KRI-FC-017 green band [0, 5] is inclusive: 5 past due is within appetite.
+  assert.equal(eddPastDueBand(5), "green");
+  assert.equal(eddPastDueBand(6), "amber");
   assert.equal(eddPastDueBand(15), "red");
 
   const last = buildAmlAlertTiersByWeek(mockDataV6.amlAlertsByWeek).at(-1)!;

@@ -174,9 +174,12 @@ export default function CycleDomainPage() {
       .catch(() => setSchemaName(null));
   }, [cycleId]);
 
-  useEffect(() => {
+  /** Clear the selected control when the active evidence item changes. */
+  const [prevActiveItemForControl, setPrevActiveItemForControl] = useState(activeItem);
+  if (prevActiveItemForControl !== activeItem) {
+    setPrevActiveItemForControl(activeItem);
     setSelectedControlId(null);
-  }, [activeItem]);
+  }
 
   // Save current item's form data when switching evidence items, so data persists when user returns.
   const prevActiveItemRef = useRef<string | null>(null);
@@ -197,6 +200,7 @@ export default function CycleDomainPage() {
 
   useEffect(() => {
     if (!cycleId || !domainId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     setLoading(true);
     setLoadError(null);
 
@@ -317,22 +321,26 @@ export default function CycleDomainPage() {
   /** Sync active item from URL when user navigates via sidebar (e.g. domain?item=A2). */
   useEffect(() => {
     const item = searchParams.get("item");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs the active item from the URL search params
     if (config && item && config.evidenceItems.some((e) => e.id === item)) setActiveItem(item);
   }, [searchParams, config]);
 
   /** Restore AI evaluation result from persisted last_evaluation when switching items or when data loads. */
-  useEffect(() => {
-    if (!activeItem) return;
-    const stored = lastEvaluationByItem[activeItem];
-    if (stored) {
-      setAiEvaluationResult(stored);
-      setEvaluated(true);
-      setAiEvaluationError(null);
-    } else {
-      setAiEvaluationResult(null);
-      setEvaluated(false);
+  const [prevEvalRestore, setPrevEvalRestore] = useState({ activeItem, lastEvaluationByItem });
+  if (prevEvalRestore.activeItem !== activeItem || prevEvalRestore.lastEvaluationByItem !== lastEvaluationByItem) {
+    setPrevEvalRestore({ activeItem, lastEvaluationByItem });
+    if (activeItem) {
+      const stored = lastEvaluationByItem[activeItem];
+      if (stored) {
+        setAiEvaluationResult(stored);
+        setEvaluated(true);
+        setAiEvaluationError(null);
+      } else {
+        setAiEvaluationResult(null);
+        setEvaluated(false);
+      }
     }
-  }, [activeItem, lastEvaluationByItem]);
+  }
 
   const fetchControlScores = useCallback(async () => {
     if (!cycleId) return;

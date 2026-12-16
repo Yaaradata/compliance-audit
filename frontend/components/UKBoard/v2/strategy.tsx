@@ -31,6 +31,7 @@ import { useDrawer } from "./drawerContext";
 import { Card, LineItem, SourceLine, StatusPill, useFigures } from "./present";
 import { useStore } from "./store";
 import { AiTag, btn, focus, Pill } from "./ui";
+import { personLabel } from "@/lib/ukboard/v2/riskProfile";
 
 /* ── Strategy & appetite ─────────────────────────────────────────────── */
 
@@ -52,7 +53,7 @@ function Cascade() {
   }));
   useFigures(["f:mortgage-growth", "f:savings-growth", ...shown.map((m) => `m:${m.id}`)]);
   return (
-    <Card title="Strategy to risk appetite" flush right={<span className="text-xs text-slate-500">Objective · Risk appetite statement · Board measures (Level 1)</span>}>
+    <Card title="Strategy to risk appetite" flush right={<span className="text-xs text-slate-500">Objective · risk appetite statement · appetite metrics</span>}>
       <div data-chart="measure-visuals">
         <div className={`${ROW} !min-h-7 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500`}>
           <span>Board measure · Risk appetite statement</span>
@@ -122,9 +123,9 @@ function BandDesign() {
   const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
   return (
     <Card title="Band design">
-      <LineItem text="Top risks" detail={`median band ${pct(b.top)} of the appetite limit`} />
-      <LineItem text="Emerging risks" detail={`median band ${pct(b.emerging)}, wider while evidence builds`} />
-      <LineItem text="Obligatory risks · Level 0" detail="zero appetite, no band" />
+      <LineItem text="Established metrics" detail={`median band ${pct(b.top)} of the appetite limit`} />
+      <LineItem text="New metrics" detail={`median band ${pct(b.emerging)}, wider while evidence builds`} />
+      <LineItem text="Zero-tolerance metrics" detail="no appetite for breach, no band" />
     </Card>
   );
 }
@@ -142,7 +143,8 @@ export function CallDetail({ id }: { id: string }) {
   return (
     <>
       <section className="border-b border-slate-100 py-3 text-xs text-slate-500">
-        Decider: {call.decider} · due {call.due} · Risk owner: {m.owner} ·{" "}
+        <b className="block pb-1 text-[13px] font-semibold text-slate-900">{call.question}</b>
+        Decider: {call.decider} · due {call.due} · {call.meeting} · Risk owner: {personLabel(m.owner)} ·{" "}
         <button type="button" onClick={(e) => open(`metric:${m.id}`, e.currentTarget)} className={`rounded font-semibold text-indigo-700 hover:underline ${focus}`}>
           {m.name} ›
         </button>

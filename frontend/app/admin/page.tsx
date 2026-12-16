@@ -53,6 +53,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!isPlatformAdmin) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     setLoadingTenants(true);
     api.get<ApiTenant[]>("/tenants")
       .then(setTenants)

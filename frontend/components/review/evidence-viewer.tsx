@@ -233,6 +233,7 @@ function EvidenceFileViewerModal({
     if (!attachment || !submissionId) return;
     const apiUrl = attachment.url;
     if (isViewableUrl(apiUrl)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the attachment URL from the API
       setFetchedUrl(null);
       setFetchError(null);
       return;
@@ -403,6 +404,7 @@ export function InlineEvidenceDetail({
   }, [reviewId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     setLoading(true);
     fetchDetail();
   }, [fetchDetail]);
@@ -816,6 +818,7 @@ export function EvidenceDetailModal({
   }, [reviewId, cycleId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     setLoading(true);
     fetchDetail();
   }, [fetchDetail]);
@@ -828,6 +831,7 @@ export function EvidenceDetailModal({
   const matrixCycleId = cycleIdForMatrix;
   useEffect(() => {
     if (!matrixItemId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setMatrix([]);
       setSelectedControlId(null);
       return;
@@ -852,6 +856,7 @@ export function EvidenceDetailModal({
   const submissionId = data?.submission?.id;
   useEffect(() => {
     if (!submissionId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setSubmissionNotes([]);
       return;
     }

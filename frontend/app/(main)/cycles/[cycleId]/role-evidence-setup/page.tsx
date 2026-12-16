@@ -149,6 +149,7 @@ export default function RoleEvidenceSetupPage() {
       router.replace("/dashboard");
       return;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     fetchData();
   }, [user, isPlatformAdmin, canAccess, router, fetchData]);
 
@@ -192,7 +193,10 @@ export default function RoleEvidenceSetupPage() {
     return m;
   }, [roleAssignments]);
 
-  useEffect(() => {
+  /** Re-seed editable role date ranges whenever the saved role assignments change (adjusted during render). */
+  const [prevAssignmentsByRole, setPrevAssignmentsByRole] = useState<typeof assignmentsByRole | null>(null);
+  if (prevAssignmentsByRole !== assignmentsByRole) {
+    setPrevAssignmentsByRole(assignmentsByRole);
     const next: RoleDateRanges = {};
     for (const r of ROLE_DEFS) {
       const roleBucket = assignmentsByRole[r.id] || {
@@ -207,9 +211,19 @@ export default function RoleEvidenceSetupPage() {
       };
     }
     setRoleDateRanges(next);
-  }, [assignmentsByRole]);
+  }
 
-  useEffect(() => {
+  /** Re-seed editable evidence date ranges whenever evidence items/assignments change (adjusted during render). */
+  const [prevEvidenceRangeSource, setPrevEvidenceRangeSource] = useState<{
+    evidenceAssignments: EvidenceAssignment[];
+    evidenceItems: EvidenceItem[];
+  } | null>(null);
+  if (
+    prevEvidenceRangeSource === null ||
+    prevEvidenceRangeSource.evidenceAssignments !== evidenceAssignments ||
+    prevEvidenceRangeSource.evidenceItems !== evidenceItems
+  ) {
+    setPrevEvidenceRangeSource({ evidenceAssignments, evidenceItems });
     const next: EvidenceDateRanges = {};
     for (const item of evidenceItems) {
       const firstForItem = evidenceAssignments.find((a) => a.evidence_item_id === item.id);
@@ -219,7 +233,7 @@ export default function RoleEvidenceSetupPage() {
       };
     }
     setEvidenceDateRanges(next);
-  }, [evidenceAssignments, evidenceItems]);
+  }
 
   /** True when every role (Evidence Collection, L1, L2, Approver) has at least one person or group assigned. */
   const allRolesFilled = useMemo(() => {
@@ -238,14 +252,11 @@ export default function RoleEvidenceSetupPage() {
   }, [assignmentsByRole]);
 
   /** Resume on the Evidence step if user already completed roles (e.g. logged out and back in). */
-  const hasRestoredStep = useRef(false);
-  useEffect(() => {
-    if (loading || !cycle || hasRestoredStep.current) return;
-    if (allRolesFilled && conflicts.length === 0) {
-      setStep("evidence");
-      hasRestoredStep.current = true;
-    }
-  }, [loading, cycle, allRolesFilled, conflicts.length]);
+  const [hasRestoredStep, setHasRestoredStep] = useState(false);
+  if (!loading && cycle && !hasRestoredStep && allRolesFilled && conflicts.length === 0) {
+    setStep("evidence");
+    setHasRestoredStep(true);
+  }
 
   const addRoleAssignment = async (role: string, type: "group" | "user", id: string) => {
     const roleWindow = roleDateRanges[role] || { role_start_date: null, role_end_date: null };

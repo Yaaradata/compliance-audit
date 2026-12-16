@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { formatDate } from "@/lib/ukbankingaudit/v8/boardView";
+import { severityScaleText } from "@/lib/ukbankingaudit/v8/config";
+import { ownerLabel } from "@/lib/ukbankingaudit/v8/firmSetup";
 import {
   buildCategoryEffectiveness,
   buildControlRows,
@@ -157,7 +159,15 @@ export function ControlsIncidentsTabV8() {
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  {category.prevPct === null ? "No earlier result" : `Previous: ${category.prevPct}%`}
+                  {category.prevPct === null ? "No earlier result" : `Last month: ${category.prevPct}%`}
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 border-t border-slate-100 pt-1.5 text-[10.5px]">
+                  <span className="text-emerald-700">{category.effective} effective</span>
+                  <span className={category.partial ? "font-semibold text-amber-700" : "text-slate-400"}>{category.partial} partly</span>
+                  <span className={category.notEffective ? "font-semibold text-red-700" : "text-slate-400"}>{category.notEffective} not</span>
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  of {category.critical} critical · {category.secondary} secondary
                 </div>
               </div>
             );
@@ -233,7 +243,7 @@ export function ControlsIncidentsTabV8() {
                     <td className="pr-3 font-medium text-slate-900">{row.name}</td>
                     <td className="pr-3 text-slate-600">{row.categoryLabel}</td>
                     <td className="pr-3 capitalize text-slate-600">{row.tier}</td>
-                    <td className="pr-3 text-slate-600">{row.owner}</td>
+                    <td className="pr-3 text-slate-600">{ownerLabel(row.owner)}</td>
                     <td className="pr-3 capitalize text-slate-600">{row.testFrequency}</td>
                     <td className="pr-3 text-slate-600">{row.lastTested ? formatDate(row.lastTested) : "Not tested"}</td>
                     <td className={`pr-3 ${result?.className ?? "text-slate-500"}`}>
@@ -258,8 +268,12 @@ export function ControlsIncidentsTabV8() {
           <div>
             <h2 className={H2}>Incidents</h2>
             <p className="mt-0.5 text-[13px] text-slate-600">
-              Raised this {counts.periodWord}: Sev-1: {counts.sevOne} (last {counts.periodWord}: {counts.prevSevOne}) · Sev-2:{" "}
-              {counts.sevTwo} (last {counts.periodWord}: {counts.prevSevTwo})
+              Open or raised this {counts.periodWord}: <b>Sev-1 {counts.openOrRaisedSevOne} · Sev-2 {counts.openOrRaisedSevTwo}</b>{" "}
+              (as on the Board View). Of these, raised this {counts.periodWord}: Sev-1 {counts.sevOne} · Sev-2 {counts.sevTwo}; last{" "}
+              {counts.periodWord}: Sev-1 {counts.prevSevOne} · Sev-2 {counts.prevSevTwo}.
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Severity scale (set in Firm configuration): {severityScaleText(data.config)}.
             </p>
           </div>
           <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
@@ -278,6 +292,7 @@ export function ControlsIncidentsTabV8() {
                 <th scope="col" className="pr-3">Impact</th>
                 <th scope="col" className="pr-3">Owner</th>
                 <th scope="col" className="pr-3">Status</th>
+                <th scope="col" className="pr-3">Action taken</th>
                 <th scope="col">Linked controls and whether each worked</th>
               </tr>
             </thead>
@@ -289,8 +304,9 @@ export function ControlsIncidentsTabV8() {
                   <td className="pr-3 font-bold text-slate-800">{incident.severity}</td>
                   <td className="pr-3 text-slate-600">{incident.categoryLabel}</td>
                   <td className="pr-3 text-slate-600">{incident.impact}</td>
-                  <td className="pr-3 text-slate-600">{incident.owner}</td>
+                  <td className="pr-3 text-slate-600">{ownerLabel(incident.owner)}</td>
                   <td className="pr-3 capitalize text-slate-600">{incident.status}</td>
+                  <td className="pr-3 text-slate-600">{incident.actionTaken}</td>
                   <td className="min-w-[17rem]">
                     <ul className="space-y-0.5">
                       {incident.links.map((link) => (

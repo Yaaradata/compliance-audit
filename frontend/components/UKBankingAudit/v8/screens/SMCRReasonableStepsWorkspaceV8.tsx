@@ -15,10 +15,13 @@ import {
 import {
   EmptyState,
   EntityTypeBadge,
+  ScoreAbbr,
   StatusBadge,
   bandText,
   bandBar,
 } from './_shared';
+import { SCORE_LEGENDS, displayDate } from '@/lib/ukbankingaudit/v8/alignedFormat';
+import { SMCR_AWARENESS_ATTESTATION_FLOOR } from '@/lib/ukbankingaudit/v8/smcrPrecedentAwareness';
 import {
   PrecedentAwarenessPanel,
 } from '@/components/UKBankingAudit/v8/smcr';
@@ -104,13 +107,13 @@ export function SMCRReasonableStepsWorkspaceV8({ variant = 'v2', selectedSMFId, 
               {smf.prescribedResponsibilities.map(pr => (
                 <span key={pr} className="text-[10px] font-bold tracking-wider bg-purple-100 text-purple-800 px-2 py-0.5 rounded">{pr}</span>
               ))}
-              <span className="text-[10px] text-slate-500">SoR v{smf.sorVersion} · {smf.sorEffectiveFrom}</span>
+              <span className="text-[10px] text-slate-500">SoR v{smf.sorVersion} · effective {displayDate(smf.sorEffectiveFrom)}</span>
               <span className="text-[10px] text-slate-500">MRM ref {smf.managementResponsibilitiesMapRef}</span>
             </div>
           </div>
           <div className="text-right">
             <div className={`text-4xl font-bold ${bandText(rss.band)}`}>{rss.score}</div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">RSS</div>
+            <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold"><ScoreAbbr kind="RSS" /></div>
             <StatusBadge tone={rss.band} label={rss.band.toUpperCase()} size="xs" />
             {rssTrend ? (
               <div className={`mt-1 text-[11px] font-semibold ${rssTrend.direction === "worse" ? "text-red-700" : rssTrend.direction === "better" ? "text-emerald-700" : "text-slate-500"}`}>
@@ -121,7 +124,7 @@ export function SMCRReasonableStepsWorkspaceV8({ variant = 'v2', selectedSMFId, 
         </div>
 
         {/* SMF picker */}
-        <div className="flex items-center gap-2 mt-4 pt-4 border-t border-slate-100">
+        <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-slate-100">
           <span className="text-[10px] text-slate-500">View SMF:</span>
           {smfHolders.map(s => (
             <button key={s.id} onClick={() => setSelectedSMFId(s.id)}
@@ -148,6 +151,7 @@ export function SMCRReasonableStepsWorkspaceV8({ variant = 'v2', selectedSMFId, 
         {/* RSS decomposition */}
         <div className="col-span-12 lg:col-span-4 space-y-4">
           <RssDecomposition components={rss.components} defs={rssComponents} bandText={bandText} bandBar={bandBar} />
+          <p className="-mt-2 px-1 text-[10px] leading-snug text-slate-500">{SCORE_LEGENDS.RSS}</p>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="text-sm font-semibold mb-2">Accountability Boundary</h3>
@@ -180,8 +184,14 @@ export function SMCRReasonableStepsWorkspaceV8({ variant = 'v2', selectedSMFId, 
             <h3 className="text-sm font-semibold mb-2">SoR Reference</h3>
             <div className="text-xs space-y-1 text-slate-700">
               <div>SoR version: <span className="font-mono">v{smf.sorVersion}</span></div>
-              <div>Effective: <span className="font-mono">{smf.sorEffectiveFrom}</span></div>
-              <div>Last attestation: <span className="font-mono">{smf.lastAttestationDate}</span></div>
+              <div>Effective: <span className="font-mono">{displayDate(smf.sorEffectiveFrom)}</span></div>
+              <div>Last quarterly attestation: <span className="font-mono">{displayDate(smf.lastAttestationDate)}</span></div>
+              {SMCR_AWARENESS_ATTESTATION_FLOOR[smf.id] ? (
+                <div>Annual SoR attestation: <span className="font-mono">{displayDate(SMCR_AWARENESS_ATTESTATION_FLOOR[smf.id])}</span></div>
+              ) : null}
+              {smf.nextAttestationDue ? (
+                <div>Next quarterly attestation due: <span className="font-mono">{displayDate(smf.nextAttestationDue)}</span></div>
+              ) : null}
               <div>Conduct rule breaches: <span className={`font-bold ${smf.conductRuleBreaches === 0 ? "text-emerald-600" : "text-rose-600"}`}>{smf.conductRuleBreaches}</span></div>
             </div>
           </div>
@@ -211,7 +221,7 @@ export function SMCRReasonableStepsWorkspaceV8({ variant = 'v2', selectedSMFId, 
                             <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${a.daysOpen > 30 ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>{a.daysOpen}d open</span>
                           </div>
                           <div className="text-sm text-slate-900">{target?.title || target?.metric || target?.name || "—"}</div>
-                          <div className="text-xs text-slate-500 mt-0.5">Raised {a.raisedDate}</div>
+                          <div className="text-xs text-slate-500 mt-0.5">Raised {displayDate(a.raisedDate)}</div>
                         </div>
                         <button onClick={() => {
                             const ramId = a.targetType === "appetite_breach" ? ramForAppetiteBreach(a.targetId) : null;
@@ -298,7 +308,7 @@ export function SMCRReasonableStepsWorkspaceV8({ variant = 'v2', selectedSMFId, 
                   <button key={oid} onClick={() => openDrawer("obligation", oid, "smcrWorkspace")}
                     className="w-full text-left p-2 rounded hover:bg-slate-50 text-xs">
                     <div className="font-medium text-slate-900">{o.citationShort}</div>
-                    <div className="text-[10px] text-slate-500">{o.regulator} · OCS {o.ocs.score}</div>
+                    <div className="text-[10px] text-slate-500">{o.regulator} · <ScoreAbbr kind="OCS" /> {o.ocs.score}</div>
                   </button>
                 );
               })}

@@ -4,6 +4,9 @@ const backendOrigin = (process.env.NEXT_PUBLIC_BACKEND_URL ?? "").trim().replace
 const apiBase = backendOrigin ? `${backendOrigin}/api/v1` : "";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    agentUpgrade: "security",
+  },
   async redirects() {
     const base = "/IndianBankingAudit/v2";
     const v1Base = "/IndianBankingAudit/v1";

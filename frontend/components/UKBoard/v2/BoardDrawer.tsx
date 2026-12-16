@@ -41,6 +41,9 @@ import { AttestPill, DeltaMark, StatRow, StatusPill, VerdictPill, SourceLine } f
 import { useStore } from "./store";
 import { AuditList, btnPrimary, DraftCard, focus } from "./ui";
 import type { DrawerKey } from "./drawerKeys";
+import { lineOf, pathsFor, personLabel } from "@/lib/ukboard/v2/riskProfile";
+import type { PathToGreen } from "@/lib/ukboard/v2/registers";
+import { MetricLinks, PathsSection, profileDrawer } from "./profileDrawers";
 
 const CHECK_NAME = { owner: "Risk owner", feed: "Data check", attestation: "Attestation", mapping: "Linked to policy" } as const;
 
@@ -68,6 +71,8 @@ interface Content {
   actions?: ReactNode;
   evidenceUnitId?: string;
   refs: string[];
+  /** Remediation shown in every red or amber drawer. */
+  paths?: PathToGreen[];
 }
 
 function Section({ title, open: init, children }: { title: string; open?: boolean; children: ReactNode }) {
@@ -114,6 +119,7 @@ function baseTrend(id: string): Chart | undefined {
   const m = MEASURES.find((x) => x.id === id);
   if (id === "u-capacity") return { title: "Alert queue age (days)", points: CAPACITY.queueAge, threshold: { value: CAPACITY.queueAmber, label: `Amber ${CAPACITY.queueAmber}` } };
   if (id === "u-detect") return { title: `${m?.name ?? id} · 6 months`, points: DETECTION_SERIES, threshold: m?.amber !== undefined ? { value: m.amber, label: `Amber ${m.amber}` } : undefined };
+  if (id === "u-restriction") return { title: "Accounts in breach by monthly run (tolerance 0)", points: FIG.restriction.runs };
   if (id === "u-screening") return { title: "Records reaching monitoring by run", points: TM_RUNS.map((r) => ({ label: r.runDate.split(" ")[1], value: Number(r.pct.replace(/[^\d.]/g, "")) })), suffix: "%" };
   const s = SERIES[id];
   if (!s) return undefined;
@@ -179,6 +185,7 @@ function content(key: DrawerKey, persona: string, session: ReturnType<typeof use
           { label: "Savings campaign", value: FIG.dates.campaign },
         ],
         chart: trendFor("u-capacity"),
+        paths: pathsFor({ measureId: "u-capacity" }),
         drafts: ["d-t25-choice", "d-t25-paper", "d-pg4"],
         evidenceUnitId: "u-capacity",
         refs: ["u-capacity"],
@@ -192,13 +199,14 @@ function content(key: DrawerKey, persona: string, session: ReturnType<typeof use
         pill: <StatusPill status="red" />,
         position: [
           { label: "Accounts in breach", value: fmt.nOfM(FIG.restriction.breaches, FIG.restriction.tested), comparator: "appetite 0" },
-          { label: "Customers affected", value: String(FIG.restriction.customers), comparator: `${FIG.restriction.exited} previously exited` },
-          { label: "Openings not checked", value: fmt.n(FIG.restriction.untested) },
-          { label: "Attestation due", value: FIG.dates.restrictionSignOff },
+          { label: "Customers affected", value: String(FIG.restriction.customers), comparator: `${FIG.restriction.exited} previously exited · tolerance 0` },
+          { label: "Openings not checked", value: fmt.n(FIG.restriction.untested), comparator: "limit 0 unchecked after 30 days" },
+          { label: "Attestation due", value: FIG.dates.restrictionSignOff, comparator: "Head of Financial Crime, SMF17" },
         ],
         chart: { title: "Accounts in breach by run", points: FIG.restriction.runs },
         drivers: RESTRICTION.byRoute.map((b) => ({ label: plain(b.route), value: String(b.accounts), comparator: "accounts" })),
         controls: controlsFor(measure("u-restriction")),
+        paths: pathsFor({ measureId: "u-restriction" }),
         attestation: attestationFor("u-restriction"),
         drafts: ["d-case-r03-sup153", "d-case-r03-fr7", "d-t227-contain", "d-pg1-coverage", "d-t228-summary"],
         evidenceUnitId: "u-restriction",
@@ -215,8 +223,11 @@ function content(key: DrawerKey, persona: string, session: ReturnType<typeof use
           { label: "At amber", value: `${FIG.vuln.quartersAmber} quarters` },
           { label: "Removed at", value: "Executive Risk Committee", comparator: "14 Oct" },
           { label: "Reason recorded", value: "None" },
+          { label: "Who decides", value: "Risk Committee Chair", comparator: "15 Dec" },
+          { label: "Who restores it", value: "Company Secretary", comparator: "remediation owner: Chief Customer Officer" },
         ],
         chart: trendFor("u-vuln"),
+        paths: pathsFor({ measureId: "u-cd" }).filter((p) => p.id === "P4"),
         body: (
           <div>
             {session.manifestVersions.map((v) => (
@@ -274,6 +285,7 @@ function content(key: DrawerKey, persona: string, session: ReturnType<typeof use
       ],
       drafts: id === "e-117" ? ["d-case-117-fr7", "d-case-117-sup1511", ...(persona === "cro" ? ["d-t230-prompt"] : [])] : ["d-case-r03-sup153", "d-case-r03-fr7"],
       evidenceUnitId: "u-restriction",
+      paths: id === "e-117" ? pathsFor({ incidentId: "INC-117" }) : pathsFor({ measureId: "u-notify" }),
       refs: ROUTES.filter((r) => r.eventId === id).map((r) => r.routeId),
     };
   }
@@ -284,8 +296,8 @@ function content(key: DrawerKey, persona: string, session: ReturnType<typeof use
     if (!o) return null;
     const worst = o.measures.find((m) => m.status !== "within") ?? o.measures[0];
     return {
-      title: role,
-      ownerRole: "Risk owner",
+      title: personLabel(role),
+      ownerRole: `Risk owner · ${lineOf(role)}`,
       pill: o.status === "none" ? undefined : <StatusPill status={o.status} />,
       position: o.measures.length ? o.measures.map((m) => ({ label: m.name, value: m.short ?? m.value, comparator: m.comparator })) : [{ label: "Board measures", value: "None held" }],
       chart: worst ? trendFor(worst.id) : undefined,
@@ -325,13 +337,36 @@ function content(key: DrawerKey, persona: string, session: ReturnType<typeof use
   return null;
 }
 
+/**
+ * Evidence checks. For an appetite metric every state comes from the v2 store (owner, data check,
+ * attestation, policy link), so "Pass" never sits beside "pending" or "untested".
+ */
 function EvidenceRows({ unitId }: { unitId?: string }) {
+  const { state } = useStore();
+  const m = unitId ? MEASURES.find((x) => x.id === unitId) : undefined;
+  if (m) {
+    const att = state.session.attested.includes(m.id) ? "attested" : m.attest.state;
+    const rows = [
+      { label: "Risk owner", value: "Named", comparator: personLabel(m.owner) },
+      { label: "Data check", value: m.status === "unconfirmed" ? "Not confirmed" : "Pass", comparator: m.status === "unconfirmed" ? "owner confirmation outstanding" : `reconciled to ${SOURCES[m.source.id].name.toLowerCase()} · as at ${SOURCES[m.source.id].asAt}` },
+      { label: "Attestation", value: att === "attested" ? "Attested" : att === "due" ? "Pending" : "Not confirmed", comparator: att === "attested" ? (m.attest.date ? `signed ${m.attest.date}` : "signed this session") : att === "due" ? `due ${m.attest.date ?? "this month"}` : "given before the data check finished" },
+      { label: "Linked to policy", value: m.linkage.result === "linked" ? "Pass" : "Gap", comparator: m.linkage.note ?? `tested ${m.linkage.tested}` },
+    ];
+    return (
+      <>
+        {rows.map((r) => (
+          <StatRow key={r.label} label={r.label} value={r.value} comparator={r.comparator} rail={r.value === "Pass" || r.value === "Named" || r.value === "Attested" ? undefined : "amber"} />
+        ))}
+      </>
+    );
+  }
   const ev = unitId ? UNITS[unitId] : undefined;
-  if (!ev) return <p className="text-xs text-slate-500">No evidence record linked to this measure yet.</p>;
+  if (!ev) return <p className="text-xs text-slate-500">No evidence record linked to this item yet.</p>;
+  const word = (pass: boolean, text: string) => (/untested|not tested|pending|due|outstanding/i.test(text) ? "Pending" : pass ? "Pass" : "Not confirmed");
   return (
     <>
       {CHECK_ORDER.map((k) => (
-        <StatRow key={k} label={CHECK_NAME[k]} value={ev.integrity[k].pass ? "Pass" : "Unconfirmed"} comparator={plain(ev.integrity[k].evidence)} />
+        <StatRow key={k} label={CHECK_NAME[k]} value={word(ev.integrity[k].pass, ev.integrity[k].evidence)} comparator={plain(ev.integrity[k].evidence)} />
       ))}
     </>
   );
@@ -398,8 +433,9 @@ function MetricBody({ m }: { m: Measure }) {
         <StanceLine m={m} />
       </section>
       <section className="border-b border-slate-100 py-3">
-        <ExceptionTree m={m} />
+        <ExceptionTree m={m} controls={false} />
       </section>
+      <MetricLinks m={m} />
       {chart ? (
         <section className="border-b border-slate-100 py-3">
           <TrendChart chart={chart} />
@@ -408,9 +444,9 @@ function MetricBody({ m }: { m: Measure }) {
       <Section title="Evidence">
         <EvidenceRows unitId={m.id} />
       </Section>
-      <Section title="History">
+      <section className="border-b border-slate-100 py-3">
         <AuditList refs={[m.id, `metric:${m.id}`]} />
-      </Section>
+      </section>
       <section className="py-3">
         <SourceLine src={{ ids: [m.source.id, "RAS"], note: m.projection ? "time to threshold is a projection: 6-month trend" : undefined }} bare />
       </section>
@@ -471,19 +507,20 @@ function GenericBody({ c, drafts }: { c: Content; drafts: string[] }) {
         </Section>
       ) : null}
       {c.drivers?.length ? (
-        <Section title="Level 2 metrics" open>
+        <Section title="Supporting metrics" open>
           {c.drivers.map((r) => (
             <StatRow key={r.label} label={r.label} value={r.value} comparator={r.comparator} />
           ))}
         </Section>
       ) : null}
       {c.controls?.length ? (
-        <Section title="Level 3 controls" open>
+        <Section title="Key controls" open>
           {c.controls.map((x) => (
             <StatRow key={x.control} label={x.control} value={x.tested} comparator={`${x.owner} · ${x.result}`} />
           ))}
         </Section>
       ) : null}
+      {c.paths?.length ? <PathsSection paths={c.paths} /> : null}
       {c.attestation ? (
         <Section title="Attestation" open>
           <StatRow label="Last attestation" value={c.attestation.date} right={<AttestPill a={c.attestation.state} />} />
@@ -535,6 +572,30 @@ export default function BoardDrawer({ drawerKey, onClose }: { drawerKey: DrawerK
 
   const call = drawerKey.startsWith("call:") ? BOARD_CALLS.find((x) => `call:${x.id}` === drawerKey) : undefined;
   const sources = drawerKey === "sources";
+  const custom = profileDrawer(drawerKey);
+  if (custom)
+    return (
+      <div className="fixed inset-0 z-50 flex justify-end print:static print:block">
+        <button type="button" aria-label="Close detail" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-slate-900/30 print:hidden" />
+        <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="ukb2-drawer-title" className={`relative flex h-full w-full flex-col bg-white shadow-xl print:h-auto print:max-w-none print:shadow-none ${custom.wide ? "max-w-[960px]" : "max-w-[600px]"}`}>
+          <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+            <div>
+              <h2 id="ukb2-drawer-title" className="text-base font-semibold text-slate-900">
+                {custom.title}
+              </h2>
+              {custom.sub ? <p className="mt-0.5 text-xs text-slate-500">{custom.sub}</p> : null}
+            </div>
+            <div className="flex items-center gap-2 print:hidden">
+              {custom.pill}
+              <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className={`rounded-lg border border-slate-300 p-1.5 hover:bg-slate-50 ${focus}`}>
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto px-5 print:overflow-visible">{custom.body}</div>
+        </div>
+      </div>
+    );
   if (call || sources)
     return (
       <div className="fixed inset-0 z-50 flex justify-end">
@@ -558,7 +619,7 @@ export default function BoardDrawer({ drawerKey, onClose }: { drawerKey: DrawerK
   if (!m && !c) return null;
   const drafts = c ? c.drafts.filter((id) => DRAFTS[id] && (state.persona === "cro" ? DRAFTS[id].gateHolder === "cro" : state.persona === "chair" ? DRAFTS[id].gateHolder === "brc_chair" : false)) : [];
   const title = m ? m.name : c!.title;
-  const ownerRole = m ? `Risk owner: ${m.owner}` : c!.ownerRole;
+  const ownerRole = m ? `Risk owner: ${personLabel(m.owner)} · ${lineOf(m.owner)}` : c!.ownerRole;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">

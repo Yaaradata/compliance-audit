@@ -60,6 +60,7 @@ export function NoteList({ resourceType, resourceId, criterionId, refreshTrigger
   useEffect(() => {
     if (preFetchedNotes !== undefined && preFetchedNotes !== null) {
       const notes = Array.isArray(preFetchedNotes) ? preFetchedNotes : [];
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- notes loading effect; uses pre-fetched notes when given, otherwise fetches
       setNotes(notes);
       setLoading(false);
       setError("");

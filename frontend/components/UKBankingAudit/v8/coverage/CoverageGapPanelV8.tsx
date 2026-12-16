@@ -1,5 +1,6 @@
 "use client";
 
+import { SCORE_LEGENDS } from "@/lib/ukbankingaudit/v8/alignedFormat";
 import { useMemo } from "react";
 import {
   groupSetRequirements,
@@ -152,7 +153,8 @@ export function CoverageGapPanelV8({ setSelectedGSRId, setActiveScreen }: Props)
                       <div className="text-[10px]">
                         <div className="font-semibold text-slate-900">{c.id}</div>
                         <div className="text-slate-500">
-                          CES {c.ces?.current ?? "—"} {c.ces?.band ? `· ${c.ces.band}` : ""}
+                          <abbr title={SCORE_LEGENDS.CES} className="cursor-help underline decoration-dotted underline-offset-2">CES</abbr>{" "}
+                          {c.ces?.current ?? "—"} {c.ces?.band ? `· ${c.ces.band}` : ""}
                         </div>
                       </div>
                     ) : (

@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RISK_DOMAINS_V4 as BOARD_DOMAINS } from "@/lib/ukbankingaudit/v8/riskDomainsV8";
-import { RISK_DOMAINS_V4 as BASE_DOMAINS } from "@/lib/ukbankingaudit/riskDomainsV4";
+// v8 base domains: the shared profile aligned with the v8 RAMs (data/rams.ts).
+import { RISK_DOMAINS_V8_BASE as BASE_DOMAINS } from "@/lib/ukbankingaudit/v8/riskDomainsV8";
 import { REVIEW_DATES } from "@/lib/ukbankingaudit/v8/riskDomainsV8";
 import {
   AS_OF,
@@ -149,8 +150,9 @@ test("climate is green on the board and fails all three new lenses", () => {
   assert.equal(getDefensibility("climate").state, "INDEFENSIBLE");
 });
 
-test("KRI_HISTORY covers 20 KRIs and last value matches riskDomainsV4", () => {
-  assert.equal(KRI_HISTORY.length, 20);
+test("KRI_HISTORY covers 21 KRIs and last value matches riskDomainsV4", () => {
+  // 21 = 20 shared KRIs + AML Alert Backlog above SLA (RAM-FC-03) added in v8.
+  assert.equal(KRI_HISTORY.length, 21);
   for (const h of KRI_HISTORY) {
     const domain = BASE_DOMAINS.find((d) => d.id === h.domainId);
     const kri = domain?.kris.find((k) => k.label === h.kriLabel);

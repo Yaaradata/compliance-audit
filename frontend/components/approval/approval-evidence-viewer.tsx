@@ -61,6 +61,7 @@ export function ApprovalEvidenceViewer({
   }, [cycleId, submissionId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
     fetchDetail();
   }, [fetchDetail]);
 

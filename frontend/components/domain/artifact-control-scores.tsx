@@ -49,6 +49,7 @@ export function ArtifactControlScores({ artifactId }: ArtifactControlScoresProps
 
   useEffect(() => {
     if (effectiveRole === "it_sme" || !artifactId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setLinks([]);
       setLoading(false);
       return;

@@ -133,15 +133,20 @@ describe("category tiles", () => {
     assert.equal(tile.colour, "red");
     assert.equal(tile.ramRed, 2);
     assert.equal(tile.ramAmber, 1);
-    assert.equal(tile.criticalPct, 90);
+    // CY-C001 failed and CY-C004 partly worked in incidents still open: 8 of 10 effective.
+    assert.equal(tile.criticalPct, 80);
     assert.equal(tile.sevOneTwo, 2);
-    assert.equal(tile.why, "Red because 2 RAMs out of tolerance · 1 critical control failed · 1 Sev-1 incident");
+    assert.equal(
+      tile.why,
+      "Red because 2 metrics beyond tolerance · critical controls 80% effective, below 85% · 1 open Sev-1 incident",
+    );
+    // One Cyber path to green: back to green by 29 Jan 2027.
     assert.deepEqual(tile.path, {
       targetLabel: "Jan 2027",
       owner: "Head of Information Security",
       secondLine: "challenged",
       targetType: "ram",
-      targetId: "RAM-CY-02",
+      targetId: "RAM-CY-01",
     });
   });
 
@@ -197,11 +202,11 @@ describe("risk at a glance", () => {
 
   it("reports firm-wide control effectiveness and the lowest category", () => {
     const strip = buildControlStrip(NOV);
-    assert.equal(strip.pct, 94);
-    assert.equal(strip.prevPct, 96);
+    assert.equal(strip.pct, 93);
+    assert.equal(strip.prevPct, 94);
     assert.equal(strip.direction, "down");
-    assert.equal(strip.worstCategoryId, "fincrime");
-    assert.equal(strip.worstPct, buildCategoryTile("fincrime", NOV).criticalPct);
+    assert.equal(strip.worstCategoryId, "cyber");
+    assert.equal(strip.worstPct, buildCategoryTile("cyber", NOV).criticalPct);
   });
 
   it("counts the same incidents as the tiles, excluding Sev-3", () => {
@@ -217,8 +222,9 @@ describe("red spotlight", () => {
   it("lists the 5 most material items with owner, dates and governance", () => {
     const rows = buildRedSpotlight(NOV);
     assert.deepEqual(rows.map((r) => r.id), ["RAM-CY-01", "RAM-CY-02", "AML-C002", "CY-C001", "INC-2026-041"]);
-    assert.equal(rows[0].measure, "3 open vs tolerance 2 open");
-    assert.equal(rows[0].targetDate, "2026-11-13");
+    assert.equal(rows[0].measure, "3 open · limit 0 · tolerance 2");
+    assert.equal(rows[0].targetDate, "2027-01-29");
+    assert.equal(rows[0].amberDate, "2026-11-30");
     assert.equal(rows[0].secondLine, "2nd line accepted");
     assert.equal(rows[0].committee, "Accepted by Board Risk Committee, 12 Oct 2026");
     assert.equal(rows[2].measure, "Test result: not effective, 3 Nov 2026");
@@ -267,26 +273,30 @@ describe("what has not changed", () => {
 
   it("keeps the three standing items, longest first", () => {
     assert.deepEqual(rows.map((r) => r.id), [
-      "standing-fincrime",
       "tolerance-RA-FINCRIME-2025-004",
+      "standing-fincrime",
       "standing-cyber",
     ]);
-    assert.ok(rows[2].text.startsWith("Cyber & Information Security"));
+    assert.ok(rows[2].text.startsWith("Cyber & Information Security: RED for 4 months, since Aug 2026"));
+  });
+
+  it("takes evidence age from the same test records as the controls", () => {
+    assert.match(rows[2].text, /Latest evidence EV-CT-CY-C\d+-2026-11, 3 Nov 2026 \(2 days before the reporting date\)/);
   });
 
   it("shows target, overdue flag and committee decision", () => {
-    assert.equal(rows[0].targetDate, "2026-10-31");
-    assert.equal(rows[0].overdue, true);
-    assert.equal(rows[0].committee, "Delay accepted by Board Risk Committee, 12 Oct 2026");
-    assert.equal(rows[2].targetDate, "2026-11-13");
+    assert.equal(rows[1].targetDate, "2027-04-30");
+    assert.equal(rows[1].overdue, false);
+    assert.equal(rows[1].committee, "Accepted by Board Risk Committee, 12 Oct 2026");
+    assert.equal(rows[2].targetDate, "2027-01-29");
     assert.equal(rows[2].overdue, false);
   });
 });
 
 describe("horizon scanning data", () => {
-  it("moves the Consumer Duty gap under the control strip", () => {
+  it("takes evidence gaps from this month's control tests", () => {
     assert.deepEqual(buildControlStrip(NOV).evidenceWarnings, [
-      "Consumer Duty: GREEN with 0 evidence artefacts this cycle",
+      "Conduct & Reputation: GREEN, but 2 critical control tests this month have no evidence (CD-C001, CD-C002)",
     ]);
   });
 

@@ -35,7 +35,7 @@ test("liquidity shows LCR/NSFR WITHIN and depositor/cliff OVER", () => {
   assert.ok(exposure && exposure.dataAvailable);
   const byId = Object.fromEntries(exposure.counts.map((c) => [c.id, c]));
   assert.equal(byId.lcr?.status, "WITHIN");
-  assert.equal(byId.lcr?.value, 142);
+  assert.equal(byId.lcr?.value, 148); // RAM-LQ-01 November
   assert.equal(byId.nsfr?.status, "WITHIN");
   assert.equal(byId.nsfr?.value, 118);
   assert.equal(byId["top-10-depositors"]?.status, "OVER");
@@ -96,7 +96,7 @@ test("path-to-green for the KYC backlog KRI has a non-null owner", () => {
   const path = getPathToGreen("KYC Periodic Review Backlog");
   assert.ok(path);
   assert.ok(path.owner);
-  assert.equal(path.owner, "SMF17 · D. Fairweather");
+  assert.equal(path.owner, "SMF17 · Priya Patel");
 });
 
 test("KYC backlog plan has four concurrent actions and combined effect vs appetite", () => {

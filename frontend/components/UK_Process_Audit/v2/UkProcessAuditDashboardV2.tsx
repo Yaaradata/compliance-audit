@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- legacy untyped module; full typing is out of scope for lint cleanup
 // @ts-nocheck — presentation layer (ported from Indian Process Audit v3); data from @/lib/UK_Process_Audit/v2
 'use client';
 
@@ -1712,14 +1713,16 @@ export const CasesView = ({
   const paginationEnabled = typeof pageSize === 'number' && pageSize > 0;
   const totalPages = paginationEnabled ? Math.max(1, Math.ceil(cases.length / pageSize)) : 1;
 
-  useEffect(() => {
+  // Reset paging and the open case panel when the case list or page size changes
+  // (adjusting state during render instead of in an effect).
+  const [pagingInputs, setPagingInputs] = useState({ cases, pageSize });
+  if (pagingInputs.cases !== cases || pagingInputs.pageSize !== pageSize) {
+    setPagingInputs({ cases, pageSize });
     setPage(0);
     setCasePanel(null);
-  }, [cases, pageSize]);
+  }
 
-  useEffect(() => {
-    if (page > totalPages - 1) setPage(Math.max(0, totalPages - 1));
-  }, [page, totalPages]);
+  if (page > totalPages - 1) setPage(Math.max(0, totalPages - 1));
 
   const paginatedCases = useMemo(() => {
     if (!paginationEnabled) return cases;
@@ -2125,8 +2128,11 @@ export function DomainAuditWorkspace({
   const [caseStageFilter, setCaseStageFilter] = useState<string | null>(null);
   const [caseRegionFilter, setCaseRegionFilter] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!workspaceNavigate) return;
+  // Apply a one-shot navigation request from the parent during render; the
+  // parent is told it was handled in the effect below.
+  const [appliedNavigate, setAppliedNavigate] = useState<typeof workspaceNavigate>(null);
+  if (workspaceNavigate && workspaceNavigate !== appliedNavigate) {
+    setAppliedNavigate(workspaceNavigate);
     setView(workspaceNavigate.view);
     if (workspaceNavigate.registerFilter) setFilter(workspaceNavigate.registerFilter);
     if (workspaceNavigate.caseRegion !== undefined) {
@@ -2138,15 +2144,18 @@ export function DomainAuditWorkspace({
     if (workspaceNavigate.controlId) {
       setQuery(workspaceNavigate.controlId);
     }
+  }
+
+  useEffect(() => {
+    if (!workspaceNavigate) return;
     onWorkspaceNavigateHandled?.();
   }, [workspaceNavigate, onWorkspaceNavigateHandled]);
 
-  useEffect(() => {
-    if (view !== 'cases') {
-      setCaseStageFilter(null);
-      setCaseRegionFilter(null);
-    }
-  }, [view]);
+  // Case filters only apply on the cases view; clear them on any other view.
+  if (view !== 'cases' && (caseStageFilter !== null || caseRegionFilter !== null)) {
+    setCaseStageFilter(null);
+    setCaseRegionFilter(null);
+  }
 
   const tabBarCtx = useMemo<DomainWorkspaceTabBarContext>(
     () => ({ caseStageFilter, setCaseStageFilter, caseRegionFilter, setCaseRegionFilter }),

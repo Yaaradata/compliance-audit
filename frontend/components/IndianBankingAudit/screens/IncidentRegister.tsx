@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { formatInrLossDisplay } from '../inrFormat';
 import {
   getSeniorManager,
@@ -58,11 +58,19 @@ export function IncidentRegister({
 }) {
   const [ormCritical7d, setOrmCritical7d] = useState(false);
 
+  const isCritical7dIntent =
+    !!ormCrossNav && ormCrossNav.target === 'incidentRegister' && ormCrossNav.preset === 'critical_incidents_7d';
+
+  // Apply the cross-nav preset when a new intent arrives (adjusted during render, not in an effect).
+  const [prevOrmCrossNav, setPrevOrmCrossNav] = useState<OrmCrossNavIntent | null | undefined>(null);
+  if (ormCrossNav !== prevOrmCrossNav) {
+    setPrevOrmCrossNav(ormCrossNav);
+    if (isCritical7dIntent) setOrmCritical7d(true);
+  }
+
   useEffect(() => {
-    if (!ormCrossNav || ormCrossNav.target !== 'incidentRegister' || ormCrossNav.preset !== 'critical_incidents_7d') return;
-    setOrmCritical7d(true);
-    consumeOrmCrossNav?.();
-  }, [ormCrossNav, consumeOrmCrossNav]);
+    if (isCritical7dIntent) consumeOrmCrossNav?.();
+  }, [isCritical7dIntent, ormCrossNav, consumeOrmCrossNav]);
 
   const d30 = useMemo(() => {
     const d = new Date();
@@ -84,7 +92,7 @@ export function IncidentRegister({
   const [baselFilter, setBaselFilter] = useState('');
   const [rcaFilter, setRcaFilter] = useState<'yes' | 'no' | ''>('');
 
-  const clearFilters = useCallback(() => {
+  const clearFilters = () => {
     setTypeFilter('');
     setSevFilter('');
     setBuFilter('');
@@ -92,7 +100,7 @@ export function IncidentRegister({
     setBaselFilter('');
     setRcaFilter('');
     setOrmCritical7d(false);
-  }, []);
+  };
 
   const weekCutInclusive6 = useMemo(() => {
     const d = new Date();

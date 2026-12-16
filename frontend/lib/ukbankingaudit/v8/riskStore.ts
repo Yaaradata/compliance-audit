@@ -5,6 +5,7 @@
  */
 import { V8_ENGINE_DATA, type EngineData } from "./engine";
 import type { AuditEntry } from "./dispositions";
+import type { FirmAggregationRule } from "./config";
 import type { HorizonItem, IncidentControlLink, PathToGreenRecord, SmfRef } from "./types";
 
 export type RiskTrailEvent = {
@@ -29,11 +30,46 @@ const INITIAL: RiskState = { data: V8_ENGINE_DATA, trail: [], relevance: {}, dis
 
 const STORAGE_KEY = "uk-banking-audit-v8-risk-state";
 
+/** The firm settings a CRO can change on screen. */
+export type FirmSettings = {
+  firmAggregationRule: FirmAggregationRule;
+  amberThreshold: number;
+  redThreshold: number;
+  severityLabels: Record<string, 1 | 2 | 3>;
+};
+
 /** The parts a user can change. Seed records are never stored. */
 type StoredState = Pick<RiskState, "trail" | "relevance" | "dispositions"> & {
   pathsToGreen: EngineData["pathsToGreen"];
   links: EngineData["links"];
+  settings?: FirmSettings;
 };
+
+function settingsOf(data: EngineData): FirmSettings {
+  return {
+    firmAggregationRule: data.config.firmAggregationRule,
+    amberThreshold: data.config.categoryRatingRule.amberThreshold,
+    redThreshold: data.config.categoryRatingRule.redThreshold,
+    severityLabels: data.config.severityLabels,
+  };
+}
+
+function withSettings(data: EngineData, settings: FirmSettings | undefined): EngineData {
+  if (!settings) return data;
+  return {
+    ...data,
+    config: {
+      ...data.config,
+      firmAggregationRule: settings.firmAggregationRule,
+      categoryRatingRule: {
+        ...data.config.categoryRatingRule,
+        amberThreshold: settings.amberThreshold,
+        redThreshold: settings.redThreshold,
+      },
+      severityLabels: settings.severityLabels,
+    },
+  };
+}
 
 function loadStored(): RiskState {
   if (typeof window === "undefined") return INITIAL;
@@ -42,7 +78,7 @@ function loadStored(): RiskState {
     if (!raw) return INITIAL;
     const stored = JSON.parse(raw) as StoredState;
     return {
-      data: { ...V8_ENGINE_DATA, pathsToGreen: stored.pathsToGreen, links: stored.links },
+      data: withSettings({ ...V8_ENGINE_DATA, pathsToGreen: stored.pathsToGreen, links: stored.links }, stored.settings),
       trail: stored.trail,
       relevance: stored.relevance,
       dispositions: stored.dispositions,
@@ -58,6 +94,7 @@ function saveStored(next: RiskState): void {
     const stored: StoredState = {
       pathsToGreen: next.data.pathsToGreen,
       links: next.data.links,
+      settings: settingsOf(next.data),
       trail: next.trail,
       relevance: next.relevance,
       dispositions: next.dispositions,
@@ -147,6 +184,18 @@ export function trailEventsForSave(
 }
 
 /** Record the "Relevant to us?" answer for a horizon item. */
+/** Change the firm rule, category thresholds or severity labels. Every screen re-rates. */
+export function setFirmSettings(patch: Partial<FirmSettings>): void {
+  const settings = { ...settingsOf(state.data), ...patch };
+  if (settings.redThreshold > settings.amberThreshold) settings.redThreshold = settings.amberThreshold;
+  setState({ ...state, data: withSettings(state.data, settings) });
+}
+
+/** Back to the firm's approved settings. */
+export function resetFirmSettings(): void {
+  setState({ ...state, data: withSettings(state.data, settingsOf(V8_ENGINE_DATA)) });
+}
+
 export function setHorizonRelevance(itemId: string, relevance: HorizonItem["relevance"]): void {
   setState({ ...state, relevance: { ...state.relevance, [itemId]: relevance } });
 }

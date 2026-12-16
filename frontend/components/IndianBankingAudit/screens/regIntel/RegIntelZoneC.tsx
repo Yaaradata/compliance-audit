@@ -566,7 +566,9 @@ export function RegIntelZoneC({
   const renderedIdRef = useRef(rendered.id);
   const obligationRowRefs = useRef<Record<string, HTMLElement | null>>({});
   const detailScrollRef = useRef<HTMLDivElement | null>(null);
-  renderedIdRef.current = rendered.id;
+  useLayoutEffect(() => {
+    renderedIdRef.current = rendered.id;
+  }, [rendered.id]);
 
   const pane = scrollMode === 'pane';
   useLayoutEffect(() => {

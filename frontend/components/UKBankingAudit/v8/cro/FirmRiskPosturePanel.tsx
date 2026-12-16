@@ -7,13 +7,19 @@ type Props = {
   banner: FirmBannerView;
   onOpenCategory: (categoryId: string) => void;
   onOpenAssurance: () => void;
+  onOpenConfig?: () => void;
 };
 
 /** CRO firm-level posture zone. The banner is its own frame, so it has no outer panel. */
-export function FirmRiskPosturePanel({ banner, onOpenCategory, onOpenAssurance }: Props) {
+export function FirmRiskPosturePanel({ banner, onOpenCategory, onOpenAssurance, onOpenConfig }: Props) {
   return (
     <section>
-      <FirmPostureBanner banner={banner} onOpenCategory={onOpenCategory} onOpenAssurance={onOpenAssurance} />
+      <FirmPostureBanner
+        banner={banner}
+        onOpenCategory={onOpenCategory}
+        onOpenAssurance={onOpenAssurance}
+        onOpenConfig={onOpenConfig}
+      />
     </section>
   );
 }

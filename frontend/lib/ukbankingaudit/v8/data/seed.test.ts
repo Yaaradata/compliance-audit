@@ -236,11 +236,18 @@ describe("v8 paths to green", () => {
     for (const d of ["accepted", "pending", "sent_back", "bring_forward"]) assert.ok(decisions.has(d as never), d);
   });
 
-  it("has one overdue path, with the committee decision on record", () => {
-    const overdue = PATHS_TO_GREEN.filter((p) => p.targetDate < V8_CONFIG.asOf);
-    assert.equal(overdue.length, 1);
-    assert.equal(overdue[0].targetId, "RAM-FC-02");
-    assert.equal(overdue[0].decisionDate, "2026-10-12");
+  it("has no path past its date: the KYC delay carries its new date and the one it replaced", () => {
+    assert.equal(PATHS_TO_GREEN.filter((p) => p.targetDate < V8_CONFIG.asOf).length, 0);
+    const kyc = PATHS_TO_GREEN.find((p) => p.targetId === "RAM-FC-02");
+    assert.equal(kyc?.originalTargetDate, "2026-10-31");
+    assert.equal(kyc?.targetDate, "2027-03-31");
+    assert.equal(kyc?.decisionDate, "2026-10-12");
+  });
+
+  it("gives Cyber one green date, with a back-to-amber milestone on each red item", () => {
+    const cyber = PATHS_TO_GREEN.filter((p) => /CY-0[12]$|CY-C001$|INC-2026-041$/.test(p.targetId));
+    assert.deepEqual([...new Set(cyber.map((p) => p.targetDate))], ["2027-01-29"]);
+    assert.ok(cyber.every((p) => p.amberDate && p.amberDate < p.targetDate));
   });
 });
 
@@ -256,10 +263,10 @@ describe("v8 horizon items", () => {
     }
   });
 
-  it("keeps every UK precedent except unverified ones", () => {
+  it("keeps UK enforcement actions from the last 18 months, never unverified ones", () => {
     for (const p of PRECEDENTS.filter((x) => x.jurisdiction === "UK")) {
       const present = HORIZON_ITEMS.some((h) => h.id === `HZ-${p.id}`);
-      assert.equal(present, p.confidence !== "unverified", p.id);
+      assert.equal(present, p.confidence !== "unverified" && p.noticeDate >= "2025-05-05", p.id);
     }
     assert.ok(!HORIZON_ITEMS.some((h) => /metro/i.test(h.title)));
   });
@@ -273,7 +280,7 @@ describe("v8 date refresh", () => {
   });
 
   it("moves prose and ISO dates but leaves identifiers alone", () => {
-    assert.equal(refreshText("target 18-Jul"), "target 13-Nov");
+    assert.equal(refreshText("target 18-Jul"), "target 29 Jan 2027");
     assert.equal(refreshText("2026-04-30"), "2026-11-05");
     assert.equal(refreshText("ISS-2026-009"), "ISS-2026-009");
     assert.equal(refreshText("CASE-2026-04-12"), "CASE-2026-04-12");

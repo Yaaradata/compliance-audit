@@ -54,14 +54,14 @@ export function RoleHomeDashboard({
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => monthStart(new Date()));
 
-  useEffect(() => {
-    if (visualCycleId && !cycles.some((c) => c.id === visualCycleId)) {
-      setVisualCycleId(null);
-    }
-  }, [cycles, visualCycleId]);
+  // Drop the highlighted cycle if it is no longer in the list (adjusted during render, not in an effect).
+  if (visualCycleId && !cycles.some((c) => c.id === visualCycleId)) {
+    setVisualCycleId(null);
+  }
 
   useEffect(() => {
     if (cycles.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setDashByCycleId({});
       return;
     }
@@ -157,11 +157,19 @@ export function RoleHomeDashboard({
     return map;
   }, [calendarDeadlines]);
 
-  useEffect(() => {
-    if (!isCalendarOpen || !activeCycleId) return;
-    const hit = calendarDeadlines.find((x) => x.cycleId === activeCycleId);
-    if (hit?.date) setCalendarMonth(monthStart(hit.date));
-  }, [activeCycleId, isCalendarOpen, calendarDeadlines]);
+  /** Jump the calendar to the active cycle's deadline month (adjusted during render, not in an effect). */
+  const [prevCalendarSync, setPrevCalendarSync] = useState({ activeCycleId, isCalendarOpen, calendarDeadlines });
+  if (
+    prevCalendarSync.activeCycleId !== activeCycleId ||
+    prevCalendarSync.isCalendarOpen !== isCalendarOpen ||
+    prevCalendarSync.calendarDeadlines !== calendarDeadlines
+  ) {
+    setPrevCalendarSync({ activeCycleId, isCalendarOpen, calendarDeadlines });
+    if (isCalendarOpen && activeCycleId) {
+      const hit = calendarDeadlines.find((x) => x.cycleId === activeCycleId);
+      if (hit?.date) setCalendarMonth(monthStart(hit.date));
+    }
+  }
 
   const complianceOverview = useMemo<ComplianceOverviewData>(() => {
     const sourceInsights = visualCycleId

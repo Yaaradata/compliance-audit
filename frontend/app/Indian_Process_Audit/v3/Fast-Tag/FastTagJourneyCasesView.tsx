@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowLeft, Table2 } from 'lucide-react';
 import { CasesView } from '@/components/Indian_Process_Audit/ProcessAuditDashboard';
 import type { AuditControl } from '@/lib/Indian_Process_Audit/types';
@@ -69,9 +69,13 @@ export default function FastTagJourneyCasesView({
     setRegionCode('');
   };
 
-  useEffect(() => {
+  // Clear the drill whenever the region scope changes (adjusted during render, not in an effect).
+  const scopeKey = JSON.stringify([regionCode, viewAllIndia]);
+  const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
+  if (scopeKey !== prevScopeKey) {
+    setPrevScopeKey(scopeKey);
     setOutcomeDrill(null);
-  }, [regionCode, viewAllIndia]);
+  }
 
   const regionOptions = useMemo(() => getFastTagRegionOptions(cases), [cases]);
 

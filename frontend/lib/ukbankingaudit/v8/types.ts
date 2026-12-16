@@ -187,6 +187,8 @@ export type Incident = {
   level: 1 | 2 | 3;
   categoryId: string;
   impact: string;
+  /** What the owner has done about it so far. */
+  actionTaken: string;
   owner: string;
   status: "open" | "closed";
 };
@@ -218,7 +220,12 @@ export type PathToGreenRecord = {
   cause: string;
   actions: string[];
   owner: string;
+  /** Back to green. */
   targetDate: string;
+  /** Back to amber, for a red item: the first milestone on the way to green. */
+  amberDate?: string | null;
+  /** Set when a committee accepted a later date: the date it replaced. */
+  originalTargetDate?: string | null;
   horizon: "1m" | "3m" | "6m" | "12m";
   secondLineVerdict: "pending" | "accepted" | "challenged";
   secondLineReviewer: string | null;
@@ -230,7 +237,7 @@ export type PathToGreenRecord = {
 
 export type HorizonItem = {
   id: string;
-  type: "regulatory" | "industry" | "emerging";
+  type: "regulatory" | "industry" | "competition" | "emerging";
   title: string;
   source: string;
   sourceUrl: string;

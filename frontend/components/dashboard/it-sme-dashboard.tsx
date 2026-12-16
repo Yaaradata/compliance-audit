@@ -49,6 +49,7 @@ export function ITSmeDashboard({ cycleId }: { cycleId: string }) {
 
   useEffect(() => {
     if (!selectedArchitectureId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setArchMeta(null);
       return;
     }
@@ -59,6 +60,7 @@ export function ITSmeDashboard({ cycleId }: { cycleId: string }) {
 
   useEffect(() => {
     if (!cycleId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from the API; loading/reset flags are set as part of the fetch
       setDashboard(null);
       setLoading(false);
       return;
@@ -84,10 +86,11 @@ export function ITSmeDashboard({ cycleId }: { cycleId: string }) {
     });
   }, [dashboard?.domain_scores, staticDomains]);
 
+  const controlScores = dashboard?.control_scores;
   const mandatoryApproved = useMemo(() => {
-    if (!dashboard?.control_scores) return 0;
-    return dashboard.control_scores.filter((c) => c.type === "M" && c.score >= 99).length;
-  }, [dashboard?.control_scores]);
+    if (!controlScores) return 0;
+    return controlScores.filter((c) => c.type === "M" && c.score >= 99).length;
+  }, [controlScores]);
 
   if (loading) return <LoadingState message="Loading dashboard…" />;
   if (!dashboard) return null;

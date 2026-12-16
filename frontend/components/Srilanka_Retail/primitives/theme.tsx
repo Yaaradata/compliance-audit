@@ -15,6 +15,7 @@ export function KeystoneThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem("keystone-theme");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- saved theme lives in localStorage (client only); reading it during render would mismatch on hydration
     if (saved === "light" || saved === "dark") setTheme(saved);
   }, []);
 

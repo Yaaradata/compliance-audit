@@ -33,9 +33,12 @@ export const EDD_PAST_DUE_APPETITE: EddPastDueAppetite = {
 
 export type EddPastDueBand = "green" | "amber" | "red";
 
-/** pastDue vs appetite: within → green; at/approaching → amber; beyond → red. */
+/**
+ * pastDue vs appetite: up to and including the appetite → green (KRI-FC-017
+ * green band [0, 5] is inclusive); above it → amber; at/above red threshold → red.
+ */
 export function eddPastDueBand(pastDue: number, cfg: EddPastDueAppetite = EDD_PAST_DUE_APPETITE): EddPastDueBand {
-  if (pastDue < cfg.appetite) return "green";
+  if (pastDue <= cfg.appetite) return "green";
   if (pastDue < cfg.redThreshold) return "amber";
   return "red";
 }
@@ -58,29 +61,33 @@ export type AlertTierAppetite = {
 /**
  * Three teams, three SLAs. Absolute backlog appetites (not %): L2 is the
  * investigation bottleneck as demand rises against fixed capacity.
+ * Calibrated so the tier view agrees with RAM-FC-03 (AML alert backlog above
+ * SLA 6.4% vs limit 5%, tolerance 8% → AMBER): `appetite` is the tier limit and
+ * `redThreshold` the tier tolerance. Current week: L1 within, L2 and L3 above
+ * limit but within tolerance.
  */
 export const ALERT_TIER_APPETITES: AlertTierAppetite[] = [
   {
     id: "L1",
     label: "L1 triage",
-    appetite: 120,
-    redThreshold: 350,
+    appetite: 400,
+    redThreshold: 800,
     slaLabel: "same-day triage",
     sourceLabel: "Transaction Monitoring · L1 triage queue",
   },
   {
     id: "L2",
     label: "L2 investigation",
-    appetite: 280,
-    redThreshold: 750,
+    appetite: 1500,
+    redThreshold: 2500,
     slaLabel: "5 BD investigation",
     sourceLabel: "Transaction Monitoring · L2 investigation queue",
   },
   {
     id: "L3",
     label: "L3 complex / escalated",
-    appetite: 40,
-    redThreshold: 120,
+    appetite: 300,
+    redThreshold: 600,
     slaLabel: "15 BD complex case",
     sourceLabel: "Transaction Monitoring · L3 escalations",
   },
@@ -530,7 +537,7 @@ function breachBand(breachCount: number): EddPastDueBand {
 export const OFSI_FREEZE_REPORTS_V8: SanctionsOfsiReporting = {
   dueThisPeriod: 2,
   submitted: 2,
-  breachCount: 1,
+  breachCount: 0,
   appetite: 0,
   reports: [
     {
@@ -541,12 +548,12 @@ export const OFSI_FREEZE_REPORTS_V8: SanctionsOfsiReporting = {
     },
     {
       id: "OFSI-FRZ-2026-052",
-      daysLate: 2,
+      daysLate: 0,
       dueDate: "2026-08-16",
-      submittedDate: "2026-08-18",
+      submittedDate: "2026-08-15",
     },
   ],
-  lastSubmitted: "2026-08-18",
+  lastSubmitted: "2026-08-15",
   sourceLabel: SOURCE_SANCTIONS_TEAM,
 };
 
@@ -598,11 +605,11 @@ export const SANCTIONS_LIST_UPDATES_V8: SanctionsListUpdate[] = [
     listName: "UN Security Council Consolidated List",
     regulator: "UN",
     publishedAt: "2026-08-22T12:00:00Z",
-    ingestedAt: "2026-08-23T06:30:00Z",
-    lagHours: 18.5,
+    ingestedAt: "2026-08-22T22:30:00Z",
+    lagHours: 10.5,
     appetiteHours: 12,
     redThresholdHours: 48,
-    band: "amber",
+    band: "green",
     sourceLabel: SOURCE_SANCTIONS_TEAM,
   },
   {
@@ -620,8 +627,15 @@ export const SANCTIONS_LIST_UPDATES_V8: SanctionsListUpdate[] = [
 ];
 
 /**
+ * v8 payments hold time (hours). Within the 2h appetite, consistent with
+ * RAM-FC-01 sanctions breaches 0 and RAM-FC-07 screening coverage 99.9% (GREEN).
+ * The shared 2.1h figure is not used in v8.
+ */
+export const SANCTIONS_AVERAGE_HOLD_HOURS_V8 = 1.8;
+
+/**
  * Payments hold time — promoted from a buried sub-line.
- * Base averageHoldHours (2.1) preserved; appetite stated for Sanctions + Consumer Duty.
+ * Appetite stated for Sanctions + Consumer Duty.
  */
 export function buildSanctionsHoldTime(averageHoldHours: number): SanctionsHoldTime {
   const appetiteHours = 2;
@@ -639,7 +653,7 @@ export function buildSanctionsHoldTime(averageHoldHours: number): SanctionsHoldT
 /** Merge shared sanctionsScreeningMetrics with v8 OFSI / lag / hold overlays. */
 export function buildSanctionsScreeningMetricsV8(base: SanctionsBase) {
   const payments = (base.payments || {}) as Record<string, number>;
-  const averageHoldHours = typeof payments.averageHoldHours === "number" ? payments.averageHoldHours : 2.1;
+  const averageHoldHours = SANCTIONS_AVERAGE_HOLD_HOURS_V8;
   const holdTime = buildSanctionsHoldTime(averageHoldHours);
 
   // Ensure list-update bands stay consistent with stated appetites.
@@ -671,6 +685,7 @@ export function buildSanctionsScreeningMetricsV8(base: SanctionsBase) {
     ...base,
     payments: {
       ...payments,
+      averageHoldHours,
       holdTime,
     },
     customers: base.customers || {},
@@ -688,14 +703,14 @@ export function buildSanctionsScreeningMetricsV8(base: SanctionsBase) {
     postureBand,
     postureNarrative:
       postureBand === "green"
-        ? "Screening at full coverage; OFSI freeze and block reports within appetite; list-update lag and payments hold within threshold."
+        ? "No sanctions breaches. Screening coverage 99.9%; all OFSI freeze and block reports submitted on time; list-update lag and payments hold time within appetite. US OFAC line tracked separately."
         : `UK OFSI reporting and screening posture under pressure: ${breachBits.join("; ")}. US OFAC line tracked separately where the firm has US exposure.`,
   };
 }
 
 // ─── Financial crime training (v8 overlay) ───────────────────────────────────
 // Firm-wide % is NOT invented — it is the figure already asserted in the MLRO
-// Annual Report narrative (mockDataV3 AP-MLRO-2025 Pack §5.1): 98.4%.
+// Annual Report narrative (AP-MLRO-2025 Pack §5.1): 98.4%.
 // Overdue counts are new LMS fields; high-risk split is grounded in GSR-ABC-03-01
 // (advanced training for high-risk roles, benchmark 80%).
 
@@ -761,9 +776,9 @@ export const FC_TRAINING_POSTURE: FcTrainingPosture = {
   },
   linkedControlObjectives: ["CO-AML-12", "CO-FRD-01", "CO-ABC-03", "CO-PTE-03"],
   linkedGsrRefs: ["AML.01.12.01", "FRD.01.01.01", "ABC.01.03.01", "PTE.01.03.01"],
-  narrativeSource: "AP-MLRO-2025 · Pack §5.1 (mockDataV3 narrative)",
+  narrativeSource: "AP-MLRO-2025 · MLRO Annual Report, Pack §5.1",
   sourceLabel: "Learning management system · financial crime programme",
-  pathToGreenRef: "AML.01.12.01",
+  pathToGreenRef: "fc-training-overdue",
 };
 
 /** higher-is-worse overdue % vs configurable appetite. */

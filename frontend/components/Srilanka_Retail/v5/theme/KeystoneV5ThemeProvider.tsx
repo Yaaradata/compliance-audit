@@ -50,6 +50,7 @@ export function useKeystoneV5ThemeMode(): [KeystoneV5ThemeMode, (mode: KeystoneV
 
   useEffect(() => {
     const saved = localStorage.getItem("keystone-v5-theme");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- saved theme lives in localStorage (client only); reading it during render would mismatch on hydration
     if (saved === "light" || saved === "dark") setMode(saved);
   }, []);
 

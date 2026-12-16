@@ -71,7 +71,7 @@ export function RemediationTimeline({ domainName, plan }: Props) {
       </div>
       <h4 className="mt-2 text-[15px] font-bold text-slate-900">{plan.title}</h4>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <span className="text-xs text-slate-500">Forecast: {plan.forecast}</span>
+        <span className="text-xs text-slate-500">Projected: {plan.forecast}</span>
         <div className="max-w-[200px] flex-1">
           <div className="mb-0.5 flex justify-between text-[11px] text-slate-500">
             <span>Completion</span>

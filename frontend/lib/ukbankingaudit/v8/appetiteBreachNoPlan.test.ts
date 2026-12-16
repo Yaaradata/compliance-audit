@@ -18,7 +18,8 @@ test("fincrime fires with KYC backlog and delayed remediation step", () => {
 
   const kyc = signal.breachedKris.find((k) => k.label.includes("KYC"));
   assert.ok(kyc);
-  assert.equal(kyc.value, 4210);
+  // RAM-FC-02 November value (data/rams.ts).
+  assert.equal(kyc.value, 4380);
   assert.equal(kyc.target, 1000);
 
   const sla = signal.breachedKris.find((k) => k.label.includes("SLA") || k.label.includes("closure"));

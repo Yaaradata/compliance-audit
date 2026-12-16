@@ -15,9 +15,14 @@ import {
   buildSanctionsScreeningMetricsV8,
 } from "@/lib/ukbankingaudit/v8/mlroOperationalData";
 import { TM_INVESTIGATIONS_SAR_CONVERSION } from "@/lib/ukbankingaudit/v8/exposureData";
+import { alignSharedGraph } from "@/lib/ukbankingaudit/v8/alignedSharedData";
 
-/** Shared graph on the v8 reporting clock. The shared file itself is not edited. */
-const mockDataV6 = refreshSharedData(mockDataV6Shared);
+/**
+ * Shared graph on the v8 reporting clock, aligned with the v8 risk appetite
+ * metrics (data/rams.ts): KRIs, APP-FC-002, SAR weeks, SMF17 trail, AI insight
+ * text and obligation coverage. The shared files themselves are not edited.
+ */
+const mockDataV6 = alignSharedGraph(refreshSharedData(mockDataV6Shared));
 
 type PersonaDisplay = {
   label: string;

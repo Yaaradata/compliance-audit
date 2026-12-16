@@ -9,11 +9,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { CAPACITY, DRAFTS, EVENTS, PACK_ITEMS, RESTRICTION, ROUTES } from "@/lib/ukboard/v1/data";
-import { ACTIVITY, AGENTS, agentName, AUTONOMY_LABEL, AUTONOMY_ORDER, FINDINGS, FIXED_RULES, MODEL_OVERSIGHT, QUEUE, type Autonomy } from "@/lib/ukboard/v2/agentsData";
+import { ACTIVITY, AGENTS, agentName, agentOwner, AUTONOMY_LABEL, AUTONOMY_ORDER, FINDINGS, FIXED_RULES, MODEL_OVERSIGHT, QUEUE, type Autonomy } from "@/lib/ukboard/v2/agentsData";
 import { CULTURE, D1_OPTIONS, D2_BOARD_ASKS, D3_OPTIONS, DUE_FOR_REVIEW, ISSUES_FOUND, JOURNEYS, REGULATOR_RELATIONSHIP, SIGNOFF_HISTORY, SIGNOFF_MONTHS, TENSIONS, type SignOffMark } from "@/lib/ukboard/v2/boardMemberData";
 import {
   agentFigures,
   APPETITE_STATEMENTS,
+  BOARD_CALLS,
+  TENSION_LIST,
   attestationRecord,
   attestationThisMonth,
   consumerDuty,
@@ -41,6 +43,7 @@ import { useDrawer } from "./drawerContext";
 import LineChart from "./LineChart";
 import { BarRows, Card, OWNER_SHORT, ChartCard, Chip, EventList, FlowPill, KpiTile, LimitPill, LineItem, LinkMore, MeasureTable, OwnerTable, PostureStrip, StatList, StatRow, StatusPill, Table, useCollapse, useFigures, VerdictPill, type Workflow } from "./present";
 import { OVERVIEW_SECTIONS } from "./overview";
+import { PROFILE_SECTIONS } from "./profile";
 import { AGENT_SECTIONS } from "./agents";
 import { OBLIGATORY_SECTIONS } from "./obligatory";
 import { PERSONA_SECTIONS } from "./personaTabs";
@@ -48,6 +51,7 @@ import { RISK_SECTIONS } from "./risks";
 import { STRATEGY_SECTIONS } from "./strategy";
 import { useStore } from "./store";
 import { AiTag, btn, btnPrimary, focus, Pill } from "./ui";
+import { brcAgenda, dueState, DUE_WORD } from "@/lib/ukboard/v2/riskProfile";
 
 export function useGo() {
   const { dispatch } = useStore();
@@ -167,6 +171,7 @@ const MARK: Record<SignOffMark, { cls: string; word: string }> = {
   late: { cls: "bg-amber-500", word: "Late" },
   missing: { cls: "border border-dashed border-slate-400 bg-white", word: "Missing" },
   early: { cls: "bg-red-500", word: "Before data check" },
+  pending: { cls: "border border-dashed border-amber-500 bg-white", word: "Pending (due 8 Nov)" },
 };
 
 function AttestationHeatmap() {
@@ -174,7 +179,9 @@ function AttestationHeatmap() {
   useFigures(["f:attest-record"]);
   return (
     <ChartCard id="attestation-heatmap" title="Attestation record" right={<Chip>{`${r.onTime} of ${r.cells} owner-months on time`}</Chip>}>
-      <div className="grid grid-cols-[170px_repeat(12,minmax(0,1fr))] items-center gap-1 pt-1 text-[11px] text-slate-500">
+      <div className="overflow-x-auto [contain:inline-size]">
+        <div className="min-w-[560px]">
+<div className="grid grid-cols-[170px_repeat(12,minmax(0,1fr))] items-center gap-1 pt-1 text-[11px] text-slate-500">
         <span />
         {SIGNOFF_MONTHS.map((m) => (
           <span key={m} className="text-center">
@@ -189,6 +196,8 @@ function AttestationHeatmap() {
             ))}
           </div>
         ))}
+      </div>
+        </div>
       </div>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600">
         {(Object.keys(MARK) as SignOffMark[]).map((k) => (
@@ -300,7 +309,7 @@ function ReportingTable() {
               dispatch({ type: "SEND", draftId: x.caseDraftId! });
             }}
           >
-            Send case
+            Send to decider
           </button>
         ) : (
           <span key="a" className="text-xs text-slate-400">
@@ -400,29 +409,37 @@ function Activity() {
   return <EventList title="Agent activity" right={<AiTag />} items={ACTIVITY.map((e) => ({ date: e.date.replace(" 2026", ""), text: e.line, tag: e.type.charAt(0) + e.type.slice(1).toLowerCase() }))} />;
 }
 
+/** Decision log: the status of a decision tied to a tension reads from the one tension list, so the two panels agree. */
 function DecisionLog() {
-  const flow = (i: number): Workflow => (DECISION_HISTORY[i].tone === "green" ? "decided" : "overdue");
+  const TSTATE = { agreed: ["green", "Agreed"], agreed_broken: ["red", "Agreed · terms broken"], not_agreed: ["amber", "Not agreed"], floor: ["red", "Regulatory floor"] } as const;
   return (
     <Table
       title="Decision log"
-      cols="grid-cols-[96px_minmax(140px,0.8fr)_minmax(220px,2fr)_80px_100px]"
-      head={["Date", "Forum", "Decision", "Stance", "Status"]}
-      rightCols={[4]}
-      rows={DECISION_HISTORY.map((h, i) => ({
-        key: h.decision,
-        rail: flow(i) === "overdue" ? "amber" : undefined,
-        cells: [
-          <b key="d" className="font-semibold tabular-nums text-slate-900">
-            {h.date.replace(/^0/, "").replace(/ 2026$/, "")}
-          </b>,
-          h.forum,
-          h.decision,
-          <span key="t" className="text-xs">
-            {h.stance}
-          </span>,
-          <FlowPill key="s" w={flow(i)} />,
-        ],
-      }))}
+      cols="grid-cols-[96px_minmax(140px,0.8fr)_minmax(220px,1.6fr)_minmax(180px,1.4fr)_70px_150px]"
+      head={["Date", "Forum", "Decision", "Outcome now", "Stance", "Status"]}
+      rightCols={[5]}
+      rows={DECISION_HISTORY.map((h) => {
+        const t = "tensionId" in h ? TENSION_LIST.find((x) => x.id === h.tensionId) : undefined;
+        const [tone, word] = t ? TSTATE[t.state] : h.tone === "green" ? (["green", "Decided"] as const) : (["amber", "Action open"] as const);
+        return {
+          key: h.decision,
+          rail: tone === "red" ? "red" : tone === "amber" ? "amber" : undefined,
+          cells: [
+            <b key="d" className="font-semibold tabular-nums text-slate-900">
+              {h.date.replace(/^0/, "").replace(/ 2026$/, "")}
+            </b>,
+            h.forum,
+            h.decision,
+            <span key="o" className="text-xs text-slate-600">
+              {h.outcome}
+            </span>,
+            <span key="t" className="text-xs">
+              {h.stance}
+            </span>,
+            <Pill key="s" tone={tone} outline label={word} />,
+          ],
+        };
+      })}
     />
   );
 }
@@ -938,7 +955,7 @@ function AgentTiles() {
   const tiles: [string, string, string][] = [
     ["Agents", String(a.agents), "on the roster"],
     ["Checks this week", String(a.checksThisWeek), "all agents"],
-    ["Findings", String(a.findings), "this quarter"],
+    ["Findings", String(a.findings), "since 1 Oct"],
     ["Drafts with CRO", String(a.drafts), "waiting for a person"],
     ["Without approval", String(a.withoutApproval), "actions this quarter"],
     ["Pack preparation", `${a.packHours} h`, `was ${a.packHoursWas} h`],
@@ -970,7 +987,7 @@ function AgentFindings() {
             ✦ {agentName(f.agentId)}
           </span>,
           <span key="d" className="tabular-nums">
-            {f.flagged === "this quarter" ? "Q3" : f.flagged}
+            {f.flagged}
           </span>,
           <span key="w" className="text-xs text-slate-500">
             {f.status}
@@ -988,7 +1005,6 @@ function ChairAgenda() {
   const { open } = useDrawer();
   const [opt, setOpt] = useState<string | null>(null);
   const rec = state.session.drafts["d-t234-options"];
-  const q = measure("u-capacity");
   useFigures(["m:u-capacity", "m:u-restriction"]);
   return (
     <Card title="Agenda items" right={<Chip>{`Board Risk Committee · ${FIG.dates.brc}`}</Chip>}>
@@ -999,7 +1015,7 @@ function ChairAgenda() {
           </button>
           <FlowPill w={rec.status === "ai_draft" ? "due" : "decided"} />
         </div>
-        <p className="text-xs text-slate-500">Your decision · amber {FIG.vuln.quartersAmber} quarters, then dropped</p>
+        <p className="text-xs text-slate-500">{`Your decision · amber ${FIG.vuln.quartersAmber} quarters, then dropped · once decided, the Company Secretary restores it; the Chief Customer Officer owns the remediation`}</p>
         {rec.status === "ai_draft" ? (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
             {DRAFTS["d-t234-options"].options!.map((o) => (
@@ -1016,8 +1032,22 @@ function ChairAgenda() {
           <p className="mt-1 text-xs font-semibold text-slate-900">Recorded by Risk Committee Chair: {DRAFTS["d-t234-options"].options?.find((o) => o.id === rec.chosenOptionId)?.label}</p>
         )}
       </div>
-      <StatRow label="Savings growth vs crime checks" value={q.value} comparator={`${q.comparator} · for noting`} rail="amber" onClick={(el) => open("decision:1", el)} />
-      <StatRow label="Restriction breach: reportable" value={fmt.nOfM(FIG.restriction.breaches, FIG.restriction.tested)} comparator="for noting" rail="red" onClick={(el) => open("decision:2", el)} />
+      {brcAgenda()
+        .filter((x) => x.callId !== "D3")
+        .map((x) => (
+          <button
+            key={x.key}
+            type="button"
+            onClick={(e) => open(x.callId ? `call:${x.callId}` : x.key.replace(/^m:/, "metric:"), e.currentTarget)}
+            className={`block w-full border-l-[3px] border-t border-t-slate-100 py-2 pl-2.5 text-left hover:bg-slate-50 ${x.kind === "Approve path to green" ? "border-l-red-500" : "border-l-amber-500"} ${focus}`}
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-semibold text-slate-900">{x.title}</span>
+              <Pill tone={x.kind === "Note the Board's decision" ? "grey" : "amber"} outline label={x.kind} />
+            </span>
+            <span className="block text-xs text-slate-500">{x.who}</span>
+          </button>
+        ))}
     </Card>
   );
 }
@@ -1055,7 +1085,7 @@ function WaitingForCro() {
 
 /* ══ CRO ════════════════════════════════════════════════════════════════ */
 
-type QRow = { type: "Approve" | "Prepare" | "Send case" | "Chase"; item: string; due: string; rank: number; owner: string; action: ReactNode };
+type QRow = { type: "Approve" | "Prepare" | "Send to decider" | "Chase"; item: string; due: string; rank: number; owner: string; action: ReactNode };
 
 function WorkQueue() {
   const { state, dispatch } = useStore();
@@ -1066,7 +1096,7 @@ function WorkQueue() {
     if (r.caseDraftId && state.session.drafts[r.caseDraftId]?.status === "ai_draft") {
       const id = r.caseDraftId;
       rows.push({
-        type: "Send case",
+        type: "Send to decider",
         item: `${r.eventId === "e-117" ? "Mortgage rate error" : EVENT_PLAIN[r.eventId]}: ${ROUTE_PLAIN[r.routeId]}`,
         due: r.clockHours === 24 ? "Immediate" : "Reporting period",
         rank: r.clockHours === 24 ? 0 : 6,
@@ -1080,7 +1110,7 @@ function WorkQueue() {
               dispatch({ type: "SEND", draftId: id });
             }}
           >
-            Send case
+            Send to decider
           </button>
         ),
       });
@@ -1100,8 +1130,8 @@ function WorkQueue() {
       ),
     });
   prep("Restriction attestation evidence", FIG.dates.restrictionSignOff, 1, "Head of Financial Crime", "decision:2");
-  prep("Decision 1 paper: restore or pace", FIG.dates.campaign, 2, "Board", "decision:1");
-  prep("Decision 3 paper: dropped pack item", FIG.dates.brc, 4, "Risk Committee Chair", "decision:3");
+  prep(`D1 paper: ${BOARD_CALLS[0].question}`, FIG.dates.campaign, 2, "Board", "decision:1");
+  prep(`D3 paper: ${BOARD_CALLS[2].question}`, FIG.dates.brc, 4, "Risk Committee Chair", "decision:3");
   for (const q of QUEUE) {
     if (state.session.drafts[q.draftId]?.status !== "ai_draft") continue;
     rows.push({
@@ -1109,7 +1139,7 @@ function WorkQueue() {
       item: q.title,
       due: `Before ${FIG.dates.brc}`,
       rank: 3,
-      owner: agentName(q.agentId),
+      owner: `${agentOwner(q.agentId)} (drafted by ${agentName(q.agentId)})`,
       action: (
         <span className="flex gap-1">
           <button type="button" className={btnPrimary} onClick={() => dispatch({ type: "ACCEPT", draftId: q.draftId })}>
@@ -1170,17 +1200,13 @@ function WorkQueue() {
 }
 
 function Deadlines() {
-  return (
-    <EventList
-      title="Deadlines"
-      items={[
-        { date: FIG.dates.restrictionSignOff, text: "Restriction attestation", rail: "red" },
-        { date: FIG.dates.campaign, text: "Savings campaign starts", rail: "amber" },
-        { date: FIG.dates.brc, text: "Board Risk Committee" },
-        { date: "18 Mar 27", text: "Incident-reporting rules start" },
-      ]}
-    />
-  );
+  const items = [
+    { date: `${FIG.dates.restrictionSignOff} 2026`, text: "Restriction attestation", rail: "red" as const },
+    { date: `${FIG.dates.campaign} 2026`, text: "Savings campaign starts; Board call D1 due", rail: "amber" as const },
+    { date: `${FIG.dates.brc} 2026`, text: "Board Risk Committee" },
+    { date: "18 Mar 2027", text: "Incident-reporting rules start" },
+  ];
+  return <EventList title="Deadlines" right={<Chip>from 27 Oct</Chip>} items={items.map((x) => ({ ...x, date: x.date.replace(/ 2026$/, "").replace(/ 20(\d\d)$/, " $1"), tag: DUE_WORD[dueState(x.date)] }))} />;
 }
 
 function ClocksDue() {
@@ -1305,6 +1331,7 @@ const SECTIONS: Record<string, () => ReactNode> = {
   ...OBLIGATORY_SECTIONS,
   ...AGENT_SECTIONS,
   ...PERSONA_SECTIONS,
+  ...PROFILE_SECTIONS,
 };
 
 export function renderSection(id: SectionId): ReactNode {

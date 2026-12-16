@@ -2,7 +2,8 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { formatDate } from "@/lib/ukbankingaudit/v8/boardView";
-import { buildCategoryDrill, pathSummaryText } from "@/lib/ukbankingaudit/v8/categoryDrillView";
+import { buildCategoryDrill, buildLevel2Rows, categoryPaths, pathSummaryText } from "@/lib/ukbankingaudit/v8/categoryDrillView";
+import { INHERENT_RATINGS, ownerLabel } from "@/lib/ukbankingaudit/v8/firmSetup";
 import { getOwnershipState } from "@/lib/ukbankingaudit/v8/ownershipData";
 import { matchPrecedents } from "@/lib/ukbankingaudit/v8/precedentCorpus";
 import {
@@ -132,6 +133,10 @@ export function DomainDrillPanel({ domain, onClose }: Props) {
     [domain.crsa, domain.id],
   );
   const nextPath = drill.nextPath;
+  const level2 = useMemo(() => buildLevel2Rows(domain.id, data.config.currentPeriod, data), [domain.id, data]);
+  const paths = useMemo(() => categoryPaths(domain.id, data), [domain.id, data]);
+  const inherent = INHERENT_RATINGS[domain.id];
+  const RESULT_TEXT = { effective: "effective", partially_effective: "partly effective", not_effective: "not effective" } as const;
 
   return (
     <div
@@ -156,8 +161,12 @@ export function DomainDrillPanel({ domain, onClose }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-bold text-slate-900">Residual rating:</span>
           <RagBadge status={tile.colour.toUpperCase() as RagStatus} />
-          <RatingTrendChip trend={tile.trend} showText />
+          <RatingTrendChip trend={tile.trend} size="lg" />
         </div>
+        <p className="text-[12px] text-slate-600">
+          RCSA chain: inherent risk <b>{inherent ?? "not set"}</b> → critical controls <b>{drill.effectivePct}% effective</b> →
+          residual <b className="uppercase">{tile.colour}</b>
+        </p>
         <p className="text-[12.5px] leading-snug text-slate-700">{tile.why}</p>
         {tile.colour !== "green" ? (
           tile.path ? (
@@ -185,14 +194,16 @@ export function DomainDrillPanel({ domain, onClose }: Props) {
         <AccountableOwner domainId={domain.id} />
       </header>
 
-      {domain.subCategories.length > 0 ? (
+      {level2.length > 0 ? (
         <div className="flex flex-col gap-1 px-[18px] pt-4">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Level-2 risks</div>
-          {domain.subCategories.map((sub, idx) => {
-            const srag = RAG_STYLES[sub.status === "RED" ? "red" : sub.status === "AMBER" ? "amber" : "green"];
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Level-2 risks · {tile.label} → Level 2 → Level 3
+          </div>
+          {level2.map((sub, idx) => {
+            const srag = RAG_STYLES[sub.colour];
             const open = expandedSub === idx;
             return (
-              <div key={sub.name}>
+              <div key={sub.label}>
                 <button
                   type="button"
                   aria-expanded={open}
@@ -202,13 +213,61 @@ export function DomainDrillPanel({ domain, onClose }: Props) {
                   }`}
                 >
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${srag.dot}`} />
-                  <span className="flex-1 text-[13px] font-semibold text-slate-900">{sub.name}</span>
-                  <RagBadge status={sub.status} />
+                  <span className="flex-1 text-[13px] font-semibold text-slate-900">{sub.label}</span>
+                  <span className="text-[11px] text-slate-500">
+                    {sub.rams.length} metrics · {sub.controls.length} controls
+                  </span>
+                  <RagBadge status={sub.colour.toUpperCase() as RagStatus} />
                   <span className={`text-[11px] text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
                 </button>
                 {open ? (
                   <div className={`uk-v4-slide-down-fast rounded-b-lg border border-t-0 bg-white px-3.5 py-3 ${srag.border}`}>
-                    <p className="text-xs leading-relaxed text-slate-600">{sub.desc}</p>
+                    {sub.level3.length > 0 ? (
+                      <p className="text-[11.5px] text-slate-600">
+                        <b>Level 3:</b> {sub.level3.join(" · ")}
+                      </p>
+                    ) : null}
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Metrics</div>
+                        {sub.rams.length === 0 ? (
+                          <p className="text-[11.5px] text-slate-500">None mapped.</p>
+                        ) : (
+                          <ul className="mt-0.5 space-y-0.5 text-[11.5px]">
+                            {sub.rams.map((r) => (
+                              <li key={r.id} className="flex justify-between gap-2">
+                                <span className="text-slate-700">{r.name}</span>
+                                <span className={`shrink-0 font-semibold ${RAG_STYLES[r.status].text}`}>{r.position}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Controls</div>
+                        {sub.controls.length === 0 ? (
+                          <p className="text-[11.5px] text-slate-500">None mapped.</p>
+                        ) : (
+                          <ul className="mt-0.5 space-y-0.5 text-[11.5px]">
+                            {sub.controls.map((c) => (
+                              <li key={c.id} className="flex justify-between gap-2">
+                                <span className="text-slate-700">
+                                  <span className="font-mono text-[10.5px] text-slate-500">{c.id}</span> {c.name}
+                                  {c.tier === "secondary" ? <span className="text-slate-400"> (secondary)</span> : null}
+                                </span>
+                                <span
+                                  className={`shrink-0 font-semibold ${
+                                    c.result === "not_effective" ? "text-red-700" : c.result === "partially_effective" ? "text-amber-700" : "text-emerald-700"
+                                  }`}
+                                >
+                                  {c.result ? RESULT_TEXT[c.result] : "not tested"}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 ) : null}
               </div>
@@ -408,25 +467,43 @@ export function DomainDrillPanel({ domain, onClose }: Props) {
           )}
         </DrillSection>
 
-        {domain.remediation ? (
-          <DrillSection title="Path to green">
-            {nextPath ? (
-              <p className="text-[12.5px] text-slate-700">{pathSummaryText(nextPath)}</p>
-            ) : (
-              <p className="text-[12.5px] font-semibold text-red-700">No path to green</p>
-            )}
-            <div className="mt-2">
-              <ExpandButton open={showRemediation} onClick={() => setShowRemediation((v) => !v)}>
-                Remediation detail
-              </ExpandButton>
-            </div>
-            {showRemediation ? (
-              <div className="mt-3">
-                <RemediationTimeline domainName={tile.label} plan={domain.remediation} />
+        <DrillSection title="Path to green">
+          {tile.colour === "green" && paths.length === 0 ? (
+            <p className="text-[12.5px] text-slate-700">Within appetite. No path to green is needed this month.</p>
+          ) : paths.length === 0 ? (
+            <p className="text-[12.5px] font-semibold text-red-700">No path to green</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {paths.map((p) => (
+                <li key={p.id} className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[12px] text-slate-700">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-semibold text-slate-900">{p.targetId}</span>
+                    <span>
+                      {p.amberDate ? `Amber by ${formatDate(p.amberDate)} · ` : ""}Green by <b>{formatDate(p.targetDate)}</b>
+                      {p.originalTargetDate ? ` (was ${formatDate(p.originalTargetDate)})` : ""}
+                    </span>
+                  </div>
+                  <div className="text-[11.5px] text-slate-600">{pathSummaryText(p)}</div>
+                  <div className="text-[11px] text-slate-500">Owner: {ownerLabel(p.owner)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {domain.remediation ? (
+            <>
+              <div className="mt-2">
+                <ExpandButton open={showRemediation} onClick={() => setShowRemediation((v) => !v)}>
+                  Remediation detail
+                </ExpandButton>
               </div>
-            ) : null}
-          </DrillSection>
-        ) : null}
+              {showRemediation ? (
+                <div className="mt-3">
+                  <RemediationTimeline domainName={tile.label} plan={domain.remediation} />
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </DrillSection>
       </div>
 
       {pathTarget ? <PathToGreenDrawer target={pathTarget} onClose={() => setPathTarget(null)} /> : null}

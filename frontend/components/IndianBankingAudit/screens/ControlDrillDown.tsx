@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   aiInsightsForControl,
   controlInstancesForControl,
@@ -45,7 +45,7 @@ export function ControlDetailPanel({
   const insights = aiInsightsForControl(ctrl.control_id);
   const linkedIssues = issuesForControl(ctrl.control_id);
 
-  const outcomeCounts = useMemo(() => {
+  const outcomeCounts = (() => {
     const s: Record<string, number> = {
       Pass: 0,
       Fail: 0,
@@ -58,7 +58,7 @@ export function ControlDetailPanel({
       s[i.outcome] = (s[i.outcome] ?? 0) + 1;
     });
     return s;
-  }, [instances]);
+  })();
 
   return (
     <div className="min-w-0 space-y-4">

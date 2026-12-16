@@ -11,7 +11,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   deltaText,
-  measuresByTier,
   MEASURES,
   postureCounts,
   STATUS_WORD,
@@ -27,6 +26,7 @@ import {
 import { categorical } from "./boardChartTheme";
 import { useDrawer } from "./drawerContext";
 import { focus, Pill, type Tone } from "./ui";
+import { measuresByL1, personShort, RAG_WORD } from "@/lib/ukboard/v2/riskProfile";
 
 export const STATUS_TONE: Record<MeasureStatus, Tone> = { red: "red", amber: "amber", projected: "amber", within: "green", unconfirmed: "grey" };
 const RAIL: Record<Tone, string> = { red: "border-l-red-500", amber: "border-l-amber-500", green: "border-l-transparent", grey: "border-l-transparent" };
@@ -126,15 +126,21 @@ export function SectionSource() {
 
 const HEAD_BORDER = { red: "border-l-[#B91C1C]", amber: "border-l-[#B45309]", within: "border-l-[#15803D]" } as const;
 
-/** Headline bar: worst status, the main problem, the ask; the status strip on the right where it fits. */
-export function HeadlineBar({ status, line, ask, right }: { status: keyof typeof HEAD_BORDER; line: string; ask?: string; right?: ReactNode }) {
+/**
+ * Headline bar: the one firm posture (same on every tab, from riskProfile.firmTrend), the tab's main
+ * problem and the ask; the labelled metric strip on the right where it fits.
+ */
+export function HeadlineBar({ posture, postureNote, line, ask, right }: { posture: "red" | "amber" | "green"; postureNote: string; line: string; ask?: string; right?: ReactNode }) {
+  const border = posture === "green" ? HEAD_BORDER.within : HEAD_BORDER[posture];
   return (
-    <section data-headline className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-l-4 border-slate-200 bg-white px-4 py-2.5 ${HEAD_BORDER[status]}`}>
-      <div className="min-w-0 flex-1">
-        <h1 className="flex items-center gap-2.5 text-[20px] font-semibold leading-7 text-slate-900">
-          <StatusPill status={status} />
-          <span>{line}</span>
-        </h1>
+    <section data-headline className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-l-4 border-slate-200 bg-white px-4 py-2.5 ${border}`}>
+      <div className="min-w-0 flex-1 basis-[26rem]">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+          <span className="font-semibold uppercase tracking-wide">Firm posture</span>
+          <Pill tone={posture} label={RAG_WORD[posture]} />
+          <span>{postureNote}</span>
+        </p>
+        <h1 className="mt-0.5 text-[18px] font-semibold leading-7 text-slate-900">{line}</h1>
         {ask ? <p className="mt-0.5 text-sm leading-5 text-slate-500">{ask}</p> : null}
       </div>
       {right}
@@ -188,7 +194,7 @@ export function LinkMore({ onClick, label }: { onClick: () => void; label: strin
 }
 
 export function Chip({ children }: { children: ReactNode }) {
-  return <span className="whitespace-nowrap rounded border border-slate-200 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">{children}</span>;
+  return <span className="rounded border border-slate-200 px-1.5 py-0.5 text-[11px] sm:whitespace-nowrap font-semibold tabular-nums text-slate-600">{children}</span>;
 }
 
 /** The only tinted block. Five computed counts. */
@@ -248,8 +254,9 @@ export function KpiTile({ label, value, comparator, pill, rail, onClick }: { lab
 
 /* ── Rows ────────────────────────────────────────────────────────────── */
 
+/** Every delta names its period ("▲ 41 vs Aug run", "▼ 6 pts vs Q2 2026"). */
 export function DeltaMark({ d }: { d?: Delta }) {
-  if (!d || d.value === 0) return <span className="text-xs text-slate-400">—</span>;
+  if (!d || d.value === 0) return <span className="text-xs text-slate-400">No change</span>;
   return <span className={`whitespace-nowrap text-xs font-semibold tabular-nums ${d.worse ? "text-red-600" : "text-emerald-700"}`}>{deltaText(d)}</span>;
 }
 
@@ -343,11 +350,45 @@ export function EventList({ title, right, items, showAll }: { title: string; rig
 }
 
 /** Generic table inside a card: header row plus rows; numbers right-aligned by column flag. */
-export function Table({ title, right, cols, head, rows, rightCols = [] }: { title: string; right?: ReactNode; cols: string; head: string[]; rows: { key: string; cells: ReactNode[]; rail?: Tone; onClick?: (el: HTMLElement) => void }[]; rightCols?: number[] }) {
+/* ── Horizontal fit ──────────────────────────────────────────────────── */
+
+/** Narrowest width (px) a grid-cols-[…] template can take, so a table scrolls inside its card instead of widening the page. */
+export function gridMinWidth(cols: string): number {
+  const token = cols.split(/\s+/).find((c) => c.startsWith("grid-cols-[")) ?? "";
+  const tracks = token.slice("grid-cols-[".length, -1).split("_").filter(Boolean);
+  const size = (t: string): number => {
+    const px = /^(\d+)px$/.exec(t);
+    if (px) return Number(px[1]);
+    const mm = /^minmax\((\d+)(?:px)?,/.exec(t);
+    if (mm) return Number(mm[1]);
+    return t === "auto" ? 56 : 0;
+  };
+  let total = 0;
+  let count = 0;
+  for (const t of tracks) {
+    const rep = /^repeat\((\d+),(.+)\)$/.exec(t);
+    const n = rep ? Number(rep[1]) : 1;
+    total += n * size(rep ? rep[2] : t);
+    count += n;
+  }
+  return total + Math.max(0, count - 1) * 12 + 32 + 3;
+}
+
+/** Lets a fixed-column table scroll sideways on narrow screens; the page itself never scrolls sideways. */
+export function ScrollX({ cols, children }: { cols: string; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto [contain:inline-size]">
+      <div style={{ minWidth: gridMinWidth(cols) }}>{children}</div>
+    </div>
+  );
+}
+
+export function Table({ title, right, cols, head, rows, rightCols = [], max = 8 }: { title: string; right?: ReactNode; cols: string; head: string[]; rows: { key: string; cells: ReactNode[]; rail?: Tone; onClick?: (el: HTMLElement) => void }[]; rightCols?: number[]; max?: number }) {
   const grid = `grid min-h-9 ${cols} items-center gap-3 px-4 py-1 text-[13px] leading-snug`;
-  const [shown, more] = useCollapse(rows, 8);
+  const [shown, more] = useCollapse(rows, max);
   return (
     <Card title={title} flush right={right}>
+      <ScrollX cols={cols}>
       <div className={`${grid} !min-h-7 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500`}>
         {head.map((h, i) => (
           <span key={h} className={rightCols.includes(i) ? "text-right" : ""}>
@@ -376,6 +417,7 @@ export function Table({ title, right, cols, head, rows, rightCols = [] }: { titl
           </div>
         );
       })}
+      </ScrollX>
       {more ? <div className="px-4">{more}</div> : null}
     </Card>
   );
@@ -383,7 +425,7 @@ export function Table({ title, right, cols, head, rows, rightCols = [] }: { titl
 
 /* ── Measure table ───────────────────────────────────────────────────── */
 
-const TIER_LABEL = { obligatory: "Obligatory risks · Level 0", top: "Top risks", emerging: "Emerging risks" } as const;
+
 /** Short owner names for tables (full role in the drawer). */
 export const OWNER_SHORT: Record<string, string> = {
   "Head of Financial Crime": "Financial crime",
@@ -396,9 +438,7 @@ export const OWNER_SHORT: Record<string, string> = {
 };
 export function MeasureTable({ title, variant, onWithin }: { title: string; variant: "exceptions" | "full"; onWithin?: () => void }) {
   const { open } = useDrawer();
-  const groups = measuresByTier()
-    .map((g) => ({ ...g, rows: variant === "exceptions" ? g.rows.filter((m) => m.status !== "within") : g.rows }))
-    .filter((g) => g.rows.length);
+  const groups = measuresByL1((m) => variant !== "exceptions" || m.status !== "within").map((g) => ({ tier: g.risk.id, label: `${g.risk.name} · Level-1 ${RAG_WORD[g.rating]}`, rows: g.rows }));
   const shown = groups.flatMap((g) => g.rows);
   useFigures(shown.map((m) => `m:${m.id}`));
   const within = MEASURES.filter((m) => m.status === "within").length;
@@ -406,11 +446,11 @@ export function MeasureTable({ title, variant, onWithin }: { title: string; vari
   const cols = full
     ? `grid min-h-9 grid-cols-[minmax(130px,1.3fr)_minmax(120px,1.3fr)_56px_64px_minmax(100px,1fr)_64px_96px_minmax(84px,0.8fr)_120px] items-center gap-3 px-4 py-1 text-[13px] leading-snug`
     : "grid min-h-9 grid-cols-[minmax(140px,1.3fr)_minmax(120px,1.2fr)_minmax(100px,1fr)_64px_minmax(90px,0.8fr)_120px] items-center gap-3 px-4 py-1 text-[13px] leading-snug";
-  const head = full ? ["Measure", "Value", "Amber trigger", "Appetite limit", "To threshold", "vs Q2", "Type", "Risk owner", "Status"] : ["Measure", "Value", "Threshold", "vs Q2", "Risk owner", "Status"];
-  const rightHead = new Set(["Amber trigger", "Appetite limit", "vs Q2", "Status"]);
+  const head = full ? ["Appetite metric", "Value", "Amber trigger", "Appetite limit", "To threshold", "Change", "Type", "Risk owner", "Status"] : ["Appetite metric", "Value", "Threshold", "Change", "Risk owner", "Status"];
+  const rightHead = new Set(["Amber trigger", "Appetite limit", "Change", "Status"]);
   return (
     <Card title={title} flush right={full ? <span className="text-xs text-slate-500">{`${MEASURES.length} measures`}</span> : undefined}>
-      <div>
+      <ScrollX cols={cols}>
         <div className={`${cols} !min-h-7 border-t border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500`}>
           {head.map((h) => (
             <span key={h} className={rightHead.has(h) ? "text-right" : ""}>
@@ -420,7 +460,7 @@ export function MeasureTable({ title, variant, onWithin }: { title: string; vari
         </div>
         {groups.map((g) => (
           <div key={g.tier}>
-            <p className="border-t border-slate-200 px-4 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{TIER_LABEL[g.tier]}</p>
+            <p className="border-t border-slate-200 px-4 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{g.label}</p>
             {g.rows.map((m) => {
               const t = thresholdCells(m);
               const muted = m.status === "within";
@@ -443,7 +483,7 @@ export function MeasureTable({ title, variant, onWithin }: { title: string; vari
                       <DeltaMark d={m.delta} />
                     </span>
                     {full ? <span className="text-xs">{m.type === "leading" ? "Leading" : "Lagging"}</span> : null}
-                    <span className="text-xs text-slate-500">{OWNER_SHORT[m.owner] ?? m.owner}</span>
+                    <span className="text-xs text-slate-500">{personShort(m.owner)}</span>
                     <span className="justify-self-end">
                       <StatusPill status={m.status} />
                     </span>
@@ -458,7 +498,7 @@ export function MeasureTable({ title, variant, onWithin }: { title: string; vari
             {within} within appetite <span className="ml-1 font-semibold text-indigo-700">›</span>
           </button>
         ) : null}
-      </div>
+      </ScrollX>
     </Card>
   );
 }

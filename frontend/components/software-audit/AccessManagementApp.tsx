@@ -49,7 +49,7 @@ export default function AccessManagementApp() {
       <div className="app">
         <nav className="sidebar">
           <div className="sidebar-logo">
-            <div className="logo-tag">// AUDIT SYS</div>
+            <div className="logo-tag">{"// AUDIT SYS"}</div>
             <div className="logo-name">Access & Identity Governance</div>
           </div>
           <div className="sidebar-nav">
