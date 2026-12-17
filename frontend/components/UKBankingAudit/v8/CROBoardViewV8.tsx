@@ -127,7 +127,6 @@ export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
             banner={buildFirmBanner(period, data)}
             onOpenCategory={categoryPage.open}
             onOpenAssurance={() => setActiveScreen?.("controlsIncidents")}
-            onOpenConfig={() => setConfigOpen(true)}
           />
           <RiskCategoriesPanel
             domains={RISK_DOMAINS_V4}

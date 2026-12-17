@@ -39,12 +39,10 @@ export function FirmPostureBanner({
   banner,
   onOpenCategory,
   onOpenAssurance,
-  onOpenConfig,
 }: {
   banner: FirmBannerView;
   onOpenCategory: (categoryId: string) => void;
   onOpenAssurance: () => void;
-  onOpenConfig?: () => void;
 }) {
   const rag = RAG_STYLES[banner.colour];
   return (
@@ -70,15 +68,6 @@ export function FirmPostureBanner({
           <dd className="inline">{banner.categoryRule}</dd>
         </div>
       </dl>
-      {onOpenConfig ? (
-        <button
-          type="button"
-          onClick={onOpenConfig}
-          className="mt-1 text-[11.5px] font-semibold text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-900"
-        >
-          Both rules are configurable per firm: change
-        </button>
-      ) : null}
 
       {banner.drivingCategories.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
