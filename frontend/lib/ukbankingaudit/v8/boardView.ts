@@ -2,7 +2,7 @@
  * Board View banner and tile figures. Everything comes from the rating engine and
  * the v8 records, so no colour, count or sentence is written into a component.
  */
-import { categoryLabel, categoryRuleText } from "./config";
+import { categoryLabel, categoryRuleText, severityLabel } from "./config";
 import {
   boardIncidents,
   computeCategoryRating,
@@ -451,7 +451,7 @@ export function buildGlanceTrends(
       prevSevTwo: previous.filter((i) => i.level === 2).length,
       top: [...incidentsNow]
         .sort(severityRank)
-        .map((i) => ({ id: i.id, severity: `Sev-${i.level}`, title: i.title })),
+        .map((i) => ({ id: i.id, severity: i.severity, title: i.title })),
     },
   };
 }
@@ -595,7 +595,7 @@ export function buildWhatChanged(
       id: `incident-${incident.id}`,
       text: `New ${incident.severity}: ${incident.title}`,
       categoryId: incident.categoryId,
-      basis: "New incident at Sev-1 or Sev-2 in this period",
+      basis: `New incident at ${severityLabel(1, data.config)} or ${severityLabel(2, data.config)} in this period`,
       evidenceRef: incident.id,
     });
   }

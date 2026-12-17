@@ -1,8 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { buildCategoryTiles, type CategoryTileView, type TilePathView } from "@/lib/ukbankingaudit/v8/boardView";
-import { DomainDrillPanel } from "./DomainDrillPanel";
 import { PathToGreenDrawer, type PathTarget } from "./PathToGreenDrawer";
 import { RagBadge } from "./FirmPostureSummary";
 import { RAG_STYLES } from "./ragTokens";
@@ -10,12 +9,12 @@ import { RatingTrend } from "./TrendCharts";
 import { RatingTrendChip } from "./RatingTrendChip";
 import { INHERENT_RATINGS, personFor } from "@/lib/ukbankingaudit/v8/firmSetup";
 import type { RagStatus, RiskDomainV4 } from "./types";
-import { useRiskState } from "./useRiskStore";
+import { useRiskState, useSeverityNames } from "./useRiskStore";
 
 type Props = {
   domains: RiskDomainV4[];
-  expandedId: string | null;
-  onToggle: (id: string) => void;
+  /** Opens the category as its own page. */
+  onOpen: (id: string) => void;
 };
 
 const SORT_RANK: Record<CategoryTileView["colour"], number> = { red: 0, amber: 1, green: 2 };
@@ -118,11 +117,12 @@ function TileHeader({ tile }: { tile: CategoryTileView }) {
  * the name is kept on every tile, so all the trend lines sit at the same height.
  */
 function GreenTileBody({ tile }: { tile: CategoryTileView }) {
+  const [s1, s2] = useSeverityNames();
   return (
     <>
       <RatingTrend points={tile.history} />
       <p className="whitespace-nowrap text-[10.5px] text-slate-500">
-        Controls <span className="font-semibold text-slate-900">{tile.criticalPct}%</span> · Sev-1/2{" "}
+        Controls <span className="font-semibold text-slate-900">{tile.criticalPct}%</span> · {s1}/{s2}{" "}
         <span className="font-semibold text-slate-900">{tile.sevOneTwo}</span>
       </p>
     </>
@@ -150,9 +150,8 @@ function FlaggedTileBody({ tile }: { tile: CategoryTileView }) {
   );
 }
 
-/** Nine-domain category grid. Every colour, count and sentence comes from the rating engine. */
-export function CategoryTileGrid({ domains, expandedId, onToggle }: Props) {
-  const drillRef = useRef<HTMLDivElement>(null);
+/** Nine-domain category grid. Every colour, count and sentence comes from the rating engine. Clicking a tile opens its own page. */
+export function CategoryTileGrid({ domains, onOpen }: Props) {
   const { data } = useRiskState();
   const [pathTarget, setPathTarget] = useState<PathTarget | null>(null);
 
@@ -169,12 +168,6 @@ export function CategoryTileGrid({ domains, expandedId, onToggle }: Props) {
       );
   }, [domains, data]);
 
-  useEffect(() => {
-    if (expandedId && drillRef.current) {
-      drillRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  }, [expandedId]);
-
   const flaggedRows = chunk(sorted.filter(({ tile }) => tile.colour !== "green"), 2);
   const greens = sorted.filter(({ tile }) => tile.colour === "green");
   const greenRows = chunk(greens, 4);
@@ -186,32 +179,31 @@ export function CategoryTileGrid({ domains, expandedId, onToggle }: Props) {
       <h2 className="mb-3 text-base font-bold text-slate-900">Categories</h2>
       <div className="space-y-2.5">
         {rows.map((row) => {
-          const open = row.find(({ tile }) => tile.categoryId === expandedId);
           return (
             <Fragment key={row[0].tile.categoryId}>
               <div className={GRID}>
                 {row.map(({ tile }) => {
                   const rag = RAG_STYLES[tile.colour];
                   const green = tile.colour === "green";
-                  const expanded = expandedId === tile.categoryId;
                   return (
                     <div
                       key={tile.categoryId}
                       role="button"
                       tabIndex={0}
-                      aria-expanded={expanded}
-                      onClick={() => onToggle(tile.categoryId)}
+                      aria-label={`Open ${tile.label}`}
+                      data-category-tile={tile.categoryId}
+                      onClick={() => onOpen(tile.categoryId)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          onToggle(tile.categoryId);
+                          onOpen(tile.categoryId);
                         }
                       }}
                       className={`flex cursor-pointer flex-col gap-1.5 rounded-[10px] border px-3 py-2.5 transition-shadow hover:shadow-md ${
                         green
                           ? "border-slate-200 bg-white"
                           : `${rag.bg} ${rag.border} ${row.length === 1 ? FLAGGED_SPAN.full : FLAGGED_SPAN.half}`
-                      } ${expanded ? "ring-2 ring-indigo-400" : ""}`}
+                      }`}
                     >
                       <TileHeader tile={tile} />
                       {green ? <GreenTileBody tile={tile} /> : <FlaggedTileBody tile={tile} />}
@@ -235,18 +227,6 @@ export function CategoryTileGrid({ domains, expandedId, onToggle }: Props) {
                   <WithinAppetiteTile tiles={greens.map(({ tile }) => tile)} total={sorted.length} span={emptyCells} />
                 ) : null}
               </div>
-              {open ? (
-                <div ref={drillRef}>
-                  <DomainDrillPanel
-                    domain={{
-                      ...open.domain,
-                      name: open.tile.label,
-                      status: open.tile.colour.toUpperCase() as RagStatus,
-                    }}
-                    onClose={() => onToggle(open.tile.categoryId)}
-                  />
-                </div>
-              ) : null}
             </Fragment>
           );
         })}

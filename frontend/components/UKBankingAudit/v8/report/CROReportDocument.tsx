@@ -157,9 +157,15 @@ function basisOfRating(why: string, colour: string): string {
   return colour === "green" ? why.split(" · ")[0] : why;
 }
 
-const SEVERITY = /^Sev(\d)$/;
-
-export function CROReportDocument({ report }: { report: CroReportView }) {
+export function CROReportDocument({
+  report,
+  severityNames = ["Sev-1", "Sev-2", "Sev-3"],
+}: {
+  report: CroReportView;
+  /** The firm's configured names: most serious, serious, minor. */
+  severityNames?: [string, string, string];
+}) {
+  const [s1, s2] = severityNames;
   const headline = report.headlineTiles.filter((tile) => tile.id !== "horizon");
   const decisions = report.matters.filter((m) => m.startsWith("Decide"));
   const toNote = report.matters.filter((m) => !m.startsWith("Decide"));
@@ -243,7 +249,7 @@ export function CROReportDocument({ report }: { report: CroReportView }) {
               <th style={{ width: "10%" }}>Since last review</th>
               <th className="num" style={{ width: "8%" }}>RAMs red / amber</th>
               <th className="num" style={{ width: "8%" }}>Critical controls</th>
-              <th className="num" style={{ width: "6%" }}>Sev-1/2</th>
+              <th className="num" style={{ width: "6%" }}>{s1}/{s2}</th>
               <th>Basis of rating and path to green</th>
             </tr>
           </thead>
@@ -423,7 +429,7 @@ export function CROReportDocument({ report }: { report: CroReportView }) {
           </ul>
         )}
 
-        <h3 className="cr-h2">Sev-1 and Sev-2 incidents</h3>
+        <h3 className="cr-h2">{s1} and {s2} incidents</h3>
         <table className="cr-table">
           <thead>
             <tr>
@@ -439,7 +445,7 @@ export function CROReportDocument({ report }: { report: CroReportView }) {
             {report.incidents.map((row) => (
               <tr key={row.id}>
                 <td className="nowrap">{row.date}</td>
-                <td className="cr-strong nowrap">{row.severity.replace(SEVERITY, "Sev-$1")}</td>
+                <td className="cr-strong nowrap">{row.severity}</td>
                 <td>{row.title}</td>
                 <td>{row.category}</td>
                 <td style={{ textTransform: "capitalize" }}>{row.status}</td>

@@ -228,7 +228,7 @@ describe("red spotlight", () => {
     assert.equal(rows[0].secondLine, "2nd line accepted");
     assert.equal(rows[0].committee, "Accepted by Board Risk Committee, 12 Oct 2026");
     assert.equal(rows[2].measure, "Test result: not effective, 3 Nov 2026");
-    assert.equal(rows[4].measure, "Sev1 · open");
+    assert.equal(rows[4].measure, "Sev-1 · open");
   });
 
   it("flags a missing path to green", () => {
@@ -247,10 +247,10 @@ describe("what changed", () => {
 
   it("lists exactly what moved, most material first", () => {
     assert.deepEqual(rows.map((r) => r.text), [
-      "New Sev1: Exploit attempt on unpatched perimeter vulnerability",
+      "New Sev-1: Exploit attempt on unpatched perimeter vulnerability",
       "Closure pack signed; 3 critical vulnerabilities still open",
       "AML-C002 retested 3 Nov 2026: not effective. Disposition control under capacity stress.",
-      "New Sev2: Cross-border structuring alerts past disposition SLA",
+      "New Sev-2: Cross-border structuring alerts past disposition SLA",
       "Credit Risk AMBER → GREEN: Portfolio delinquency 2.3% vs limit 2.5%",
     ]);
   });

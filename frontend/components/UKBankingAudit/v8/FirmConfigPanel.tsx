@@ -3,16 +3,28 @@
 import { useEffect, useState } from "react";
 import {
   categoryRuleText,
-  severityScaleText,
+  severityLabel,
   taxonomyCounts,
   type FirmAggregationRule,
 } from "@/lib/ukbankingaudit/v8/config";
 import { computeFirmPosture } from "@/lib/ukbankingaudit/v8/engine";
 import { INHERENT_RATINGS, level2Of } from "@/lib/ukbankingaudit/v8/firmSetup";
-import { resetFirmSettings, setFirmSettings } from "@/lib/ukbankingaudit/v8/riskStore";
+import { APPROVED_FIRM_SETTINGS, resetFirmSettings, setFirmSettings } from "@/lib/ukbankingaudit/v8/riskStore";
 import { useRiskState } from "./useRiskStore";
 
 const RULES: FirmAggregationRule[] = ["anyRed", "twoReds", "threeAmbersOrOneRed"];
+const LEVELS = [1, 2, 3] as const;
+const LEVEL_MEANING: Record<1 | 2 | 3, string> = { 1: "Most serious", 2: "Serious", 3: "Minor" };
+const MAX_NAME = 20;
+
+/** Why a set of severity names cannot be applied, or null if they can. */
+function severityNamesProblem(names: string[]): string | null {
+  const clean = names.map((n) => n.trim());
+  if (clean.some((n) => !n)) return "Every level needs a name.";
+  if (clean.some((n) => n.length > MAX_NAME)) return `Keep each name to ${MAX_NAME} characters.`;
+  if (new Set(clean.map((n) => n.toLowerCase())).size !== clean.length) return "Each level needs a different name.";
+  return null;
+}
 
 /** One-line summary for the board header: what this firm has configured. */
 export function FirmConfigSummary({ onOpen }: { onOpen: () => void }) {
@@ -41,15 +53,47 @@ export function FirmConfigPanel({ onClose }: { onClose: () => void }) {
   const posture = computeFirmPosture(config.currentPeriod, data);
   const [amber, setAmber] = useState(config.categoryRatingRule.amberThreshold);
   const [red, setRed] = useState(config.categoryRatingRule.redThreshold);
+  const appliedNames = LEVELS.map((l) => severityLabel(l, config));
+  const [names, setNames] = useState<string[]>(appliedNames);
+  const [notice, setNotice] = useState<{ section: "rule" | "severity" | "reset"; text: string } | null>(null);
   const [openL1, setOpenL1] = useState<string | null>(null);
+
+  const ruleDirty =
+    amber !== config.categoryRatingRule.amberThreshold || red !== config.categoryRatingRule.redThreshold;
+  const ruleProblem =
+    !Number.isFinite(amber) || !Number.isFinite(red) || amber < 1 || amber > 100 || red < 1 || red > 100
+      ? "Use a whole percentage from 1 to 100."
+      : red > amber
+        ? "Red must be at or below amber."
+        : null;
+  const namesDirty = names.some((n, i) => n.trim() !== appliedNames[i]);
+  const namesProblem = severityNamesProblem(names);
+
+  const applyRule = () => {
+    if (ruleProblem || !ruleDirty) return;
+    setFirmSettings({ amberThreshold: amber, redThreshold: red });
+    setNotice({ section: "rule", text: `Applied: amber below ${amber}%, red below ${red}%. Every screen is re-rated.` });
+  };
+  const applyNames = () => {
+    if (namesProblem || !namesDirty) return;
+    const clean = names.map((n) => n.trim());
+    setFirmSettings({ severityLabels: Object.fromEntries(clean.map((n, i) => [n, LEVELS[i]])) as Record<string, 1 | 2 | 3> });
+    setNames(clean);
+    setNotice({ section: "severity", text: `Applied: ${clean.join(", ")}. Every screen and the CRO Report now use these names.` });
+  };
+  const resetAll = () => {
+    resetFirmSettings();
+    setAmber(APPROVED_FIRM_SETTINGS.amberThreshold);
+    setRed(APPROVED_FIRM_SETTINGS.redThreshold);
+    setNames(LEVELS.map((l) => severityLabel(l, APPROVED_FIRM_SETTINGS)));
+    setNotice({ section: "reset", text: "Restored the approved settings on every screen." });
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-
-  const severityEntries = Object.entries(config.severityLabels).sort((a, b) => a[1] - b[1]);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30" onClick={onClose}>
@@ -84,7 +128,10 @@ export function FirmConfigPanel({ onClose }: { onClose: () => void }) {
                     type="radio"
                     name="firm-rule"
                     checked={config.firmAggregationRule === rule}
-                    onChange={() => setFirmSettings({ firmAggregationRule: rule })}
+                    onChange={() => {
+                      setFirmSettings({ firmAggregationRule: rule });
+                      setNotice(null);
+                    }}
                   />
                   <span>{config.firmAggregationDescriptions[rule]}</span>
                 </label>
@@ -107,10 +154,11 @@ export function FirmConfigPanel({ onClose }: { onClose: () => void }) {
                 <span className="text-[11px] font-semibold text-slate-600">Amber below (% critical controls effective)</span>
                 <input
                   type="number"
-                  min={50}
+                  min={1}
                   max={100}
-                  value={amber}
-                  onChange={(e) => setAmber(Number(e.target.value))}
+                  value={Number.isFinite(amber) ? amber : ""}
+                  onChange={(e) => setAmber(e.target.valueAsNumber)}
+                  onKeyDown={(e) => e.key === "Enter" && applyRule()}
                   className="w-24 rounded border border-slate-300 px-2 py-1"
                 />
               </label>
@@ -118,46 +166,53 @@ export function FirmConfigPanel({ onClose }: { onClose: () => void }) {
                 <span className="text-[11px] font-semibold text-slate-600">Red below</span>
                 <input
                   type="number"
-                  min={50}
+                  min={1}
                   max={100}
-                  value={red}
-                  onChange={(e) => setRed(Number(e.target.value))}
+                  value={Number.isFinite(red) ? red : ""}
+                  onChange={(e) => setRed(e.target.valueAsNumber)}
+                  onKeyDown={(e) => e.key === "Enter" && applyRule()}
                   className="w-24 rounded border border-slate-300 px-2 py-1"
                 />
               </label>
-              <button
-                type="button"
-                onClick={() => setFirmSettings({ amberThreshold: amber, redThreshold: Math.min(red, amber) })}
-                className="rounded-md bg-slate-900 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-slate-800"
-              >
-                Apply
-              </button>
+              <ApplyButton disabled={!ruleDirty || !!ruleProblem} onClick={applyRule} label="Apply thresholds" />
             </div>
+            <StatusLine
+              problem={ruleDirty ? ruleProblem : null}
+              pending={ruleDirty && !ruleProblem}
+              notice={notice?.section === "rule" ? notice.text : null}
+            />
           </section>
 
           <section>
             <h3 className="text-[13px] font-bold text-slate-900">Incident severity scale</h3>
-            <p className="text-slate-600">The firm&apos;s own labels, mapped to the three levels the board view uses.</p>
-            <div className="mt-2 flex flex-wrap gap-3">
-              {severityEntries.map(([label, level]) => (
+            <p className="text-slate-600">
+              The firm&apos;s own names for how serious an incident is. Most serious and Serious incidents reach the board
+              and count in the category rule; Minor ones stay in the register.
+            </p>
+            <div className="mt-2 flex flex-wrap items-end gap-3">
+              {LEVELS.map((level, i) => (
                 <label key={level} className="flex flex-col gap-0.5">
-                  <span className="text-[11px] font-semibold text-slate-600">Level {level}</span>
+                  <span className="text-[11px] font-semibold text-slate-600">{LEVEL_MEANING[level]}</span>
                   <input
-                    defaultValue={label}
-                    onBlur={(e) => {
-                      const next = e.target.value.trim();
-                      if (!next || next === label) return;
-                      const labels = Object.fromEntries(
-                        severityEntries.map(([l, lv]) => [lv === level ? next : l, lv]),
-                      ) as Record<string, 1 | 2 | 3>;
-                      setFirmSettings({ severityLabels: labels });
-                    }}
-                    className="w-24 rounded border border-slate-300 px-2 py-1"
+                    value={names[i]}
+                    maxLength={MAX_NAME + 5}
+                    onChange={(e) => setNames(names.map((n, j) => (j === i ? e.target.value : n)))}
+                    onKeyDown={(e) => e.key === "Enter" && applyNames()}
+                    aria-label={`Name for ${LEVEL_MEANING[level].toLowerCase()} incidents`}
+                    className="w-28 rounded border border-slate-300 px-2 py-1"
                   />
                 </label>
               ))}
+              <ApplyButton disabled={!namesDirty || !!namesProblem} onClick={applyNames} label="Apply names" />
             </div>
-            <p className="mt-1 text-[11px] text-slate-500">{severityScaleText(config)}. Only levels 1 and 2 reach the board.</p>
+            <StatusLine
+              problem={namesDirty ? namesProblem : null}
+              pending={namesDirty && !namesProblem}
+              notice={notice?.section === "severity" ? notice.text : null}
+            />
+            <p className="mt-1 text-[11px] text-slate-500">
+              In use now: {appliedNames.map((n, i) => `${n} = ${LEVEL_MEANING[LEVELS[i]].toLowerCase()}`).join(" · ")}.
+            </p>
           </section>
 
           <section>
@@ -213,14 +268,16 @@ export function FirmConfigPanel({ onClose }: { onClose: () => void }) {
         </div>
 
         <footer className="flex items-center justify-between gap-2 border-t border-slate-200 px-5 py-3">
-          <span className="text-[11px] text-slate-500">Approved settings are restored with Reset.</span>
+          <span className="text-[11px] text-slate-500" role="status">
+            {notice?.section === "reset" ? (
+              <span className="font-semibold text-emerald-700">✓ {notice.text}</span>
+            ) : (
+              "Changes are logged on the CRO's Reasonable Steps trail. Reset restores the approved settings."
+            )}
+          </span>
           <button
             type="button"
-            onClick={() => {
-              resetFirmSettings();
-              setAmber(95);
-              setRed(85);
-            }}
+            onClick={resetAll}
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50"
           >
             Reset to approved
@@ -229,4 +286,24 @@ export function FirmConfigPanel({ onClose }: { onClose: () => void }) {
       </aside>
     </div>
   );
+}
+
+function ApplyButton({ disabled, onClick, label }: { disabled: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="rounded-md bg-slate-900 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+    >
+      {label}
+    </button>
+  );
+}
+
+function StatusLine({ problem, pending, notice }: { problem: string | null; pending: boolean; notice: string | null }) {
+  if (problem) return <p className="mt-1 text-[11px] font-semibold text-red-700" role="alert">{problem}</p>;
+  if (pending) return <p className="mt-1 text-[11px] font-semibold text-amber-700">Not applied yet. Press Apply to use it on every screen.</p>;
+  if (notice) return <p className="mt-1 text-[11px] font-semibold text-emerald-700" role="status">✓ {notice}</p>;
+  return null;
 }

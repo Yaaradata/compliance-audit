@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { formatDate } from "@/lib/ukbankingaudit/v8/boardView";
-import { severityScaleText } from "@/lib/ukbankingaudit/v8/config";
 import { ownerLabel } from "@/lib/ukbankingaudit/v8/firmSetup";
 import {
   buildCategoryEffectiveness,
@@ -17,7 +16,7 @@ import {
 } from "@/lib/ukbankingaudit/v8/controlsIncidentsView";
 import { getRiskState, linkIncidentToControl } from "@/lib/ukbankingaudit/v8/riskStore";
 import type { ControlResult, IncidentControlLink } from "@/lib/ukbankingaudit/v8/types";
-import { useRiskState } from "../useRiskStore";
+import { useRiskState, useSeverityNames } from "../useRiskStore";
 
 const RESULT: Record<ControlResult, { label: string; className: string }> = {
   effective: { label: "Effective", className: "text-emerald-700" },
@@ -121,6 +120,7 @@ function LinkControlForm({ incident, onDone }: { incident: IncidentRow; onDone: 
 /** Whether controls actually work, with every major incident linked to a control. */
 export function ControlsIncidentsTabV8() {
   const { data } = useRiskState();
+  const [s1, s2, s3] = useSeverityNames();
   const period = data.config.currentPeriod;
   const [criticalOnly, setCriticalOnly] = useState(true);
   const [showSevThree, setShowSevThree] = useState(false);
@@ -268,17 +268,17 @@ export function ControlsIncidentsTabV8() {
           <div>
             <h2 className={H2}>Incidents</h2>
             <p className="mt-0.5 text-[13px] text-slate-600">
-              Open or raised this {counts.periodWord}: <b>Sev-1 {counts.openOrRaisedSevOne} · Sev-2 {counts.openOrRaisedSevTwo}</b>{" "}
-              (as on the Board View). Of these, raised this {counts.periodWord}: Sev-1 {counts.sevOne} · Sev-2 {counts.sevTwo}; last{" "}
-              {counts.periodWord}: Sev-1 {counts.prevSevOne} · Sev-2 {counts.prevSevTwo}.
+              Open or raised this {counts.periodWord}: <b>{s1} {counts.openOrRaisedSevOne} · {s2} {counts.openOrRaisedSevTwo}</b>{" "}
+              (as on the Board View). Of these, raised this {counts.periodWord}: {s1} {counts.sevOne} · {s2} {counts.sevTwo}; last{" "}
+              {counts.periodWord}: {s1} {counts.prevSevOne} · {s2} {counts.prevSevTwo}.
             </p>
             <p className="text-[11px] text-slate-500">
-              Severity scale (set in Firm configuration): {severityScaleText(data.config)}.
+              Severity names (set in Firm configuration): {s1} = most serious · {s2} = serious · {s3} = minor.
             </p>
           </div>
           <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
             <input type="checkbox" checked={showSevThree} onChange={(e) => setShowSevThree(e.target.checked)} />
-            Show Sev-3
+            Show {s3}
           </label>
         </div>
         <div className="overflow-x-auto">

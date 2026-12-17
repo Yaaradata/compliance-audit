@@ -14,6 +14,7 @@ import type { BoardRole } from '@/lib/ukbankingaudit/v8/dispositions';
 import { domainsWithAppetiteBreachNoPlan } from '@/lib/ukbankingaudit/v8/appetiteBreachNoPlan';
 import { BoardRoleContext } from '@/components/UKBankingAudit/v8/boardRoleContext';
 import { CategoryTileGrid } from '@/components/UKBankingAudit/v8/CategoryTileGrid';
+import { CategoryDrillPage, useCategoryPage } from '@/components/UKBankingAudit/v8/CategoryDrillPage';
 import { AppetiteFrameworkPanel } from '@/components/UKBankingAudit/v8/erm';
 import { ExposureConcentrationCard } from '@/components/UKBankingAudit/v8/ExposureLens';
 import { EmptyState, StatusBadge } from './_shared';
@@ -22,7 +23,7 @@ import { ALIGNED_KYC_BACKLOG, ALIGNED_TM_SLA } from '@/lib/ukbankingaudit/v8/ali
 
 export function HeadOfERMWorkspaceV8({ openDrawer }) {
   const persona = personas.find((p) => p.id === 'head_of_erm');
-  const [expandedId, setExpandedId] = useState('fincrime');
+  const categoryPage = useCategoryPage();
   const [role, setRole] = useState<BoardRole>('second-line');
   const readOnly = role === 'internal-audit';
 
@@ -41,10 +42,17 @@ export function HeadOfERMWorkspaceV8({ openDrawer }) {
 
   if (!persona) return <EmptyState message="Head of ERM persona not configured." />;
 
-  const toggle = (id) => setExpandedId((prev) => (prev === id ? null : id));
 
   return (
     <BoardRoleContext.Provider value={role}>
+      {categoryPage.openId ? (
+        <CategoryDrillPage
+          categoryId={categoryPage.openId}
+          domains={RISK_DOMAINS_V4}
+          onBack={categoryPage.close}
+          backLabel="Head of ERM workspace"
+        />
+      ) : (
       <div className="space-y-6">
         <style>{`
           @keyframes ukV4SlideDown {
@@ -147,11 +155,11 @@ export function HeadOfERMWorkspaceV8({ openDrawer }) {
           </header>
           <CategoryTileGrid
             domains={RISK_DOMAINS_V4}
-            expandedId={expandedId}
-            onToggle={toggle}
+            onOpen={categoryPage.open}
           />
         </section>
       </div>
+      )}
     </BoardRoleContext.Provider>
   );
 }

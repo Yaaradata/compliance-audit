@@ -5,7 +5,7 @@
  */
 import { V8_ENGINE_DATA, type EngineData } from "./engine";
 import type { AuditEntry } from "./dispositions";
-import type { FirmAggregationRule } from "./config";
+import { severityLabel, type FirmAggregationRule } from "./config";
 import type { HorizonItem, IncidentControlLink, PathToGreenRecord, SmfRef } from "./types";
 
 export type RiskTrailEvent = {
@@ -68,7 +68,29 @@ function withSettings(data: EngineData, settings: FirmSettings | undefined): Eng
       },
       severityLabels: settings.severityLabels,
     },
+    // Incidents carry the firm's own severity name, so every screen shows the configured one.
+    incidents: data.incidents.map((i) => ({ ...i, severity: severityLabel(i.level, settings) })),
   };
+}
+
+/** One readable line per setting that changed, for the CRO's Reasonable Steps Trail. */
+export function describeSettingsChange(before: FirmSettings, after: FirmSettings, data: EngineData): string[] {
+  const out: string[] = [];
+  if (before.firmAggregationRule !== after.firmAggregationRule) {
+    out.push(`Firm rule set to: ${data.config.firmAggregationDescriptions[after.firmAggregationRule]}`);
+  }
+  if (before.amberThreshold !== after.amberThreshold || before.redThreshold !== after.redThreshold) {
+    out.push(`Category rule thresholds set to amber below ${after.amberThreshold}%, red below ${after.redThreshold}%`);
+  }
+  const names = (x: FirmSettings) => ([1, 2, 3] as const).map((l) => severityLabel(l, x));
+  if (names(before).join("|") !== names(after).join("|")) {
+    out.push(`Incident severity names set to ${names(after).map((n, i) => `${n} (level ${i + 1})`).join(", ")}`);
+  }
+  return out;
+}
+
+function settingsEvents(labels: string[], now: string): RiskTrailEvent[] {
+  return labels.map((label) => ({ timestamp: now, eventType: "decision", label, evidenceId: "FIRM-CONFIG", smf: "SMF4" }));
 }
 
 function loadStored(): RiskState {
@@ -185,15 +207,25 @@ export function trailEventsForSave(
 
 /** Record the "Relevant to us?" answer for a horizon item. */
 /** Change the firm rule, category thresholds or severity labels. Every screen re-rates. */
-export function setFirmSettings(patch: Partial<FirmSettings>): void {
-  const settings = { ...settingsOf(state.data), ...patch };
+export function setFirmSettings(patch: Partial<FirmSettings>, now: string = new Date().toISOString()): void {
+  const before = settingsOf(state.data);
+  const settings = { ...before, ...patch };
   if (settings.redThreshold > settings.amberThreshold) settings.redThreshold = settings.amberThreshold;
-  setState({ ...state, data: withSettings(state.data, settings) });
+  const events = settingsEvents(describeSettingsChange(before, settings, state.data), now);
+  setState({ ...state, data: withSettings(state.data, settings), trail: [...events, ...state.trail] });
 }
 
+/** The settings in force now, and the approved ones Reset returns to. */
+export function currentFirmSettings(data: EngineData): FirmSettings {
+  return settingsOf(data);
+}
+export const APPROVED_FIRM_SETTINGS: FirmSettings = settingsOf(V8_ENGINE_DATA);
+
 /** Back to the firm's approved settings. */
-export function resetFirmSettings(): void {
-  setState({ ...state, data: withSettings(state.data, settingsOf(V8_ENGINE_DATA)) });
+export function resetFirmSettings(now: string = new Date().toISOString()): void {
+  const changed = describeSettingsChange(settingsOf(state.data), APPROVED_FIRM_SETTINGS, state.data).length > 0;
+  const events = changed ? settingsEvents(["Firm configuration reset to the approved settings"], now) : [];
+  setState({ ...state, data: withSettings(state.data, APPROVED_FIRM_SETTINGS), trail: [...events, ...state.trail] });
 }
 
 export function setHorizonRelevance(itemId: string, relevance: HorizonItem["relevance"]): void {

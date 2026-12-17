@@ -2,13 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { buildCroReport } from "@/lib/ukbankingaudit/v8/croReportView";
-import { useRiskState } from "../useRiskStore";
+import { useRiskState, useSeverityNames } from "../useRiskStore";
 import { CROReportDocument } from "./CROReportDocument";
 
 /** The report page: a toolbar above the full-width paper. Reads the dashboard's live state. */
 export function CROReportV8() {
   const router = useRouter();
   const { data, relevance, dispositions } = useRiskState();
+  const severityNames = useSeverityNames();
   const report = buildCroReport(data.config.currentPeriod, data, { relevance, dispositions });
 
   return (
@@ -29,7 +30,7 @@ export function CROReportV8() {
           Download PDF
         </button>
       </div>
-      <CROReportDocument report={report} />
+      <CROReportDocument report={report} severityNames={severityNames} />
     </div>
   );
 }

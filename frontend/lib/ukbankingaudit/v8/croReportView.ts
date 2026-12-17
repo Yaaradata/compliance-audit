@@ -18,7 +18,7 @@ import {
   type SpotlightRow,
   type StandingRow,
 } from "./boardView";
-import { categoryLabel, categoryRuleText } from "./config";
+import { categoryLabel, categoryRuleText, severityLabel } from "./config";
 import {
   buildCategoryEffectiveness,
   buildEvidenceWarnings,
@@ -109,10 +109,10 @@ export function buildTopLineSummary(
   sentences.push(
     incidentIds.length > 0
       ? {
-          text: `${pluralise(incidents.sevOne, "Sev-1 incident")} and ${pluralise(incidents.sevTwo, "Sev-2 incident")} are open or new this ${incidents.cadenceWord}, led by: ${incidents.topTitle}.`,
+          text: `${pluralise(incidents.sevOne, `${severityLabel(1, data.config)} incident`)} and ${pluralise(incidents.sevTwo, `${severityLabel(2, data.config)} incident`)} are open or new this ${incidents.cadenceWord}, led by: ${incidents.topTitle}.`,
           cites: incidentIds.slice(0, 2),
         }
-      : { text: `No Sev-1 or Sev-2 incidents are open or new this ${incidents.cadenceWord}.`, cites: [] },
+      : { text: `No ${severityLabel(1, data.config)} or ${severityLabel(2, data.config)} incidents are open or new this ${incidents.cadenceWord}.`, cites: [] },
   );
 
   const event = HORIZON_ITEMS.filter((h) => h.type === "industry").sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -210,12 +210,12 @@ export function buildTopLineTiles(
     {
       id: "incidents",
       label: "Incidents",
-      value: `${incidents.sevOne} Sev-1 · ${incidents.sevTwo} Sev-2`,
+      value: `${incidents.sevOne} ${severityLabel(1, data.config)} · ${incidents.sevTwo} ${severityLabel(2, data.config)}`,
       note: incidents.topTitle ?? "None open or new",
       tone: incidents.sevOne > 0 ? "red" : incidents.sevTwo > 0 ? "amber" : "green",
       target: { kind: "screen", screen: "controlsIncidents" },
       reference: incidents.topId,
-      detail: sentences.find((s) => /Sev-1/.test(s.text))?.text ?? "",
+      detail: sentences.find((s) => s.text.includes(` ${severityLabel(1, data.config)} incident`) || s.text.startsWith(`No ${severityLabel(1, data.config)}`))?.text ?? "",
     },
     {
       id: "horizon",

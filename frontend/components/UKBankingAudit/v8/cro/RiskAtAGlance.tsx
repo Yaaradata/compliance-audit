@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { ControlStrip, GlanceTrends, IncidentStrip, RiskAppetiteStrip, TrendPoint } from "@/lib/ukbankingaudit/v8/boardView";
 import { FigureTrend, Gauge, type Tone } from "../TrendCharts";
+import { useSeverityNames } from "../useRiskStore";
 
 type Props = {
   appetite: RiskAppetiteStrip;
@@ -126,6 +127,7 @@ export function RiskAtAGlance({
   onOpenControls,
   onOpenIncidents,
 }: Props) {
+  const [s1, s2] = useSeverityNames();
   const appetiteTone: Tone = appetite.red > 0 ? "red" : appetite.amber > 0 ? "amber" : "green";
   const controlTone: Tone = controls.pct < thresholds.red ? "red" : controls.pct < thresholds.amber ? "amber" : "green";
   const incidentTone: Tone = incidents.sevOne > 0 ? "red" : incidents.sevTwo > 0 ? "amber" : "green";
@@ -188,7 +190,7 @@ export function RiskAtAGlance({
         />
         <GlanceCard
           question="What has gone wrong?"
-          scope="Sev-1 and Sev-2 incidents"
+          scope={`${s1} and ${s2} incidents`}
           tone={incidentTone}
           headline={String(incidentTotal)}
           note={`serious incidents open or raised this ${incidents.cadenceWord}`}
@@ -202,10 +204,10 @@ export function RiskAtAGlance({
           }
           facts={
             <>
-              <Fact label="This month" value={`${incidents.sevOne} Sev-1 · ${incidents.sevTwo} Sev-2`} tone={incidentTone} />
+              <Fact label="This month" value={`${incidents.sevOne} ${s1} · ${incidents.sevTwo} ${s2}`} tone={incidentTone} />
               <Fact
                 label="Last month"
-                value={`${trends.incidents.prevSevOne} Sev-1 · ${trends.incidents.prevSevTwo} Sev-2`}
+                value={`${trends.incidents.prevSevOne} ${s1} · ${trends.incidents.prevSevTwo} ${s2}`}
                 tone="neutral"
               />
             </>

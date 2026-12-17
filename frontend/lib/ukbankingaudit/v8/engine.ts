@@ -5,7 +5,7 @@
  * Pure and rule-based. Each function takes its records as an optional last argument,
  * so a screen can pass locally edited records and get an immediate re-rate.
  */
-import { categoryLabel, V8_CONFIG, type V8Config } from "./config";
+import { categoryLabel, severityLabel, V8_CONFIG, type V8Config } from "./config";
 import { CONTROLS, CONTROL_TESTS } from "./data/controls";
 import { INCIDENTS, INCIDENT_CONTROL_LINKS } from "./data/incidents";
 import { PATHS_TO_GREEN } from "./data/pathsToGreen";
@@ -281,7 +281,7 @@ export function computeCategoryRating(
     const parts = [
       ...(redRams.length ? [`${pluralise(redRams.length, "metric")} beyond tolerance`] : []),
       ...(pct < redThreshold ? [`critical controls ${pct}% effective, below ${redThreshold}%`] : []),
-      ...(sev1.length ? [`${pluralise(sev1.length, "open Sev-1 incident")}`] : []),
+      ...(sev1.length ? [`${pluralise(sev1.length, `open ${severityLabel(1, data.config)} incident`)}`] : []),
     ];
     return {
       colour: "red",
@@ -299,7 +299,7 @@ export function computeCategoryRating(
     const parts = [
       ...(amberRams.length ? [`${pluralise(amberRams.length, "metric")} above limit`] : []),
       ...(pct < amberThreshold ? [`critical controls ${pct}% effective, below ${amberThreshold}%`] : []),
-      ...(sev2.length ? [`${pluralise(sev2.length, "open Sev-2 incident")}`] : []),
+      ...(sev2.length ? [`${pluralise(sev2.length, `open ${severityLabel(2, data.config)} incident`)}`] : []),
     ];
     const single = amberRams.length === 1 && parts.length === 1 ? amberRams[0] : null;
     return {

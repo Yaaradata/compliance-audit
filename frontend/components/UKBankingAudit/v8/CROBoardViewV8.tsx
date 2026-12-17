@@ -28,6 +28,7 @@ import { TopLineSummary } from "./cro/TopLineSummary";
 import { useRiskState } from "./useRiskStore";
 import { RiskAtAGlance } from "./cro/RiskAtAGlance";
 import { RiskCategoriesPanel } from "./cro/RiskCategoriesPanel";
+import { CategoryDrillPage, useCategoryPage } from "./CategoryDrillPage";
 import { JurisdictionContext } from "./jurisdictionContext";
 import { WhatChangedFromLastReview } from "./WhatChangedFromLastReview";
 import { WhatHasNotChanged } from "./WhatHasNotChanged";
@@ -48,7 +49,7 @@ const DETAIL_TABS: { id: DetailTab; label: string }[] = [
 
 /** v6 CRO board — 9-domain mockup (Categories + inline drill + What Changed). */
 export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const categoryPage = useCategoryPage();
   const signals = runBoardDetectors("UK");
   const persona = personas.find((p: { id: string }) => p.id === "cro");
 
@@ -68,10 +69,9 @@ export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
   const topAppetite = spotlightRows.find((row) => row.kind === "ram");
   const topMove = buildWhatMoved(period, data)[0];
 
-  const toggle = (id: string) => setExpandedId((prev) => (prev === id ? null : id));
   const onOpenEvidence = (ref: string) => openDrawer?.(v8RefKind(ref), ref, "croBoard");
   const openTopLineTile = ({ target }: TopLineTile) => {
-    if (target.kind === "category") setExpandedId(target.categoryId);
+    if (target.kind === "category") categoryPage.open(target.categoryId);
     if (target.kind === "screen") setActiveScreen?.(target.screen);
     if (target.kind === "evidence") onOpenEvidence(target.ref);
   };
@@ -79,6 +79,15 @@ export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
   return (
     <BoardRoleContext.Provider value="second-line">
     <JurisdictionContext.Provider value="UK">
+    {categoryPage.openId ? (
+      <>
+        <style>{`
+          @keyframes ukV4SlideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+          .uk-v4-slide-down { animation: ukV4SlideDown 0.3s ease; }
+        `}</style>
+        <CategoryDrillPage categoryId={categoryPage.openId} domains={RISK_DOMAINS_V4} onBack={categoryPage.close} />
+      </>
+    ) : (
     <div className="space-y-5">
       <style>{`
         @keyframes ukV4SlideDown {
@@ -116,22 +125,21 @@ export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
         <div className="min-w-0 space-y-5 xl:col-span-8">
           <FirmRiskPosturePanel
             banner={buildFirmBanner(period, data)}
-            onOpenCategory={setExpandedId}
+            onOpenCategory={categoryPage.open}
             onOpenAssurance={() => setActiveScreen?.("controlsIncidents")}
             onOpenConfig={() => setConfigOpen(true)}
           />
           <RiskCategoriesPanel
             domains={RISK_DOMAINS_V4}
-            expandedId={expandedId}
-            onToggle={toggle}
+            onOpen={categoryPage.open}
           />
         </div>
         <div className="min-w-0 xl:relative xl:col-span-4">
           <div className="xl:absolute xl:inset-0">
             <HorizonScanningPanel
               signals={signals}
-              expandedId={expandedId}
-              onClearDomain={() => setExpandedId(null)}
+              expandedId={null}
+              onClearDomain={() => undefined}
             />
           </div>
         </div>
@@ -206,6 +214,7 @@ export function CROBoardViewV8({ openDrawer, setActiveScreen }: Props) {
       {pathTarget ? <PathToGreenDrawer target={pathTarget} onClose={() => setPathTarget(null)} /> : null}
       {configOpen ? <FirmConfigPanel onClose={() => setConfigOpen(false)} /> : null}
     </div>
+    )}
     </JurisdictionContext.Provider>
     </BoardRoleContext.Provider>
   );

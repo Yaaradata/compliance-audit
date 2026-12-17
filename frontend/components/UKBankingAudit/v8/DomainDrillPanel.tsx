@@ -21,11 +21,10 @@ import { RAG_STYLES } from "./ragTokens";
 import { RatingTrendChip } from "./RatingTrendChip";
 import { RemediationTimeline } from "./RemediationTimeline";
 import type { RagStatus, RiskDomainV4 } from "./types";
-import { useRiskState } from "./useRiskStore";
+import { useRiskState, useSeverityNames } from "./useRiskStore";
 
 type Props = {
   domain: RiskDomainV4;
-  onClose: () => void;
 };
 
 const RESULT_LABEL: Record<ControlResult, string> = {
@@ -46,9 +45,9 @@ const TREND_ARROW = {
   flat: { arrow: "▬", className: "text-slate-500", label: "No change from last period" },
 };
 
-function DrillSection({ title, children }: { title: string; children: ReactNode }) {
+function DrillSection({ title, children, first = false }: { title: string; children: ReactNode; first?: boolean }) {
   return (
-    <section className="border-t border-slate-200 pt-4">
+    <section className={first ? "" : "border-t border-slate-200 pt-4"}>
       <h3 className="mb-2.5 text-[13px] font-bold uppercase tracking-wide text-slate-600">{title}</h3>
       {children}
     </section>
@@ -117,11 +116,11 @@ function ExpandButton({ open, onClick, children }: { open: boolean; onClick: () 
   );
 }
 
-/** One scrolling category page, the same five sections in the same order for every category. */
-export function DomainDrillPanel({ domain, onClose }: Props) {
+/** One category page: Level-2 risks with their metrics on the left; trend, incidents and path to green on the right. */
+export function DomainDrillPanel({ domain }: Props) {
   const { data } = useRiskState();
+  const [sevOneName, sevTwoName] = useSeverityNames();
   const [expandedSub, setExpandedSub] = useState<number | null>(null);
-  const [showRemediation, setShowRemediation] = useState(false);
   const [showCrsa, setShowCrsa] = useState(false);
   const [pathTarget, setPathTarget] = useState<PathTarget | null>(null);
 
@@ -138,199 +137,199 @@ export function DomainDrillPanel({ domain, onClose }: Props) {
   const inherent = INHERENT_RATINGS[domain.id];
   const RESULT_TEXT = { effective: "effective", partially_effective: "partly effective", not_effective: "not effective" } as const;
 
+  const ramById = new Map(drill.rams.map((ram) => [ram.id, ram]));
+  const mappedIds = new Set(level2.flatMap((sub) => sub.rams.map((r) => r.id)));
+  const groups = [
+    ...level2.map((sub) => ({
+      label: sub.label,
+      level3: sub.level3,
+      colour: sub.colour,
+      controls: sub.controls,
+      rams: sub.rams.flatMap((r) => (ramById.has(r.id) ? [ramById.get(r.id)!] : [])),
+    })),
+    ...(drill.rams.some((ram) => !mappedIds.has(ram.id))
+      ? [
+          {
+            label: level2.length ? "Not mapped to a Level-2 risk" : "Risk appetite metrics",
+            level3: [] as string[],
+            colour: null,
+            controls: [] as (typeof level2)[number]["controls"],
+            rams: drill.rams.filter((ram) => !mappedIds.has(ram.id)),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <div
-      className={`uk-v4-slide-down overflow-hidden rounded-b-[10px] border-[1.5px] border-t-0 bg-white ${rag.border}`}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <header className="space-y-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose();
-            }}
-            className="text-[11.5px] text-slate-400 hover:text-slate-600"
-          >
-            Enterprise Risk Profile
-          </button>
-          <span className="text-[11px] text-slate-300">›</span>
-          <span className="text-[11.5px] font-semibold text-slate-700">{tile.label}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold text-slate-900">Residual rating:</span>
+    <div className={`overflow-hidden rounded-2xl border-[1.5px] bg-white shadow-sm ${rag.border}`}>
+      <header className={`space-y-2 border-b border-slate-200 px-4 py-4 sm:px-6 ${rag.bg}`}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">{tile.label}</h1>
           <RagBadge status={tile.colour.toUpperCase() as RagStatus} />
           <RatingTrendChip trend={tile.trend} size="lg" />
         </div>
-        <p className="text-[12px] text-slate-600">
+        <p className="text-[12.5px] text-slate-600">
           RCSA chain: inherent risk <b>{inherent ?? "not set"}</b> → critical controls <b>{drill.effectivePct}% effective</b> →
           residual <b className="uppercase">{tile.colour}</b>
         </p>
-        <p className="text-[12.5px] leading-snug text-slate-700">{tile.why}</p>
-        {tile.colour !== "green" ? (
-          tile.path ? (
-            <button
-              type="button"
-              onClick={() =>
-                tile.path &&
-                setPathTarget({
-                  targetType: tile.path.targetType,
-                  targetId: tile.path.targetId,
-                  label: `${tile.label}: ${tile.path.targetId}`,
-                  owner: tile.path.owner,
-                })
-              }
-              className="rounded border border-slate-200 bg-white px-2 py-1 text-left text-[11px] font-semibold text-slate-700 hover:border-slate-400"
-            >
-              Path to green: {tile.path.targetLabel} · {tile.path.owner}
-            </button>
-          ) : (
-            <span className="inline-block rounded border border-red-300 bg-white px-2 py-1 text-[11px] font-bold text-red-700">
-              No path to green
-            </span>
-          )
-        ) : null}
-        <AccountableOwner domainId={domain.id} />
+        <p className="max-w-4xl text-[13px] leading-snug text-slate-800">{tile.why}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {tile.colour !== "green" ? (
+            tile.path ? (
+              <button
+                type="button"
+                onClick={() =>
+                  tile.path &&
+                  setPathTarget({
+                    targetType: tile.path.targetType,
+                    targetId: tile.path.targetId,
+                    label: `${tile.label}: ${tile.path.targetId}`,
+                    owner: tile.path.owner,
+                  })
+                }
+                className="rounded border border-slate-200 bg-white px-2 py-1 text-left text-[11.5px] font-semibold text-slate-700 hover:border-slate-400"
+              >
+                Path to green: {tile.path.targetLabel} · {tile.path.owner}
+              </button>
+            ) : (
+              <span className="inline-block rounded border border-red-300 bg-white px-2 py-1 text-[11.5px] font-bold text-red-700">
+                No path to green
+              </span>
+            )
+          ) : null}
+          <AccountableOwner domainId={domain.id} />
+        </div>
       </header>
 
-      {level2.length > 0 ? (
-        <div className="flex flex-col gap-1 px-[18px] pt-4">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Level-2 risks · {tile.label} → Level 2 → Level 3
-          </div>
-          {level2.map((sub, idx) => {
-            const srag = RAG_STYLES[sub.colour];
-            const open = expandedSub === idx;
-            return (
-              <div key={sub.label}>
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  onClick={() => setExpandedSub(open ? null : idx)}
-                  className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-all ${
-                    open ? `${srag.bg} ${srag.border} rounded-b-none` : "border-slate-200 bg-stone-50/80"
-                  }`}
-                >
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${srag.dot}`} />
-                  <span className="flex-1 text-[13px] font-semibold text-slate-900">{sub.label}</span>
-                  <span className="text-[11px] text-slate-500">
-                    {sub.rams.length} metrics · {sub.controls.length} controls
-                  </span>
-                  <RagBadge status={sub.colour.toUpperCase() as RagStatus} />
-                  <span className={`text-[11px] text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
-                </button>
-                {open ? (
-                  <div className={`uk-v4-slide-down-fast rounded-b-lg border border-t-0 bg-white px-3.5 py-3 ${srag.border}`}>
-                    {sub.level3.length > 0 ? (
-                      <p className="text-[11.5px] text-slate-600">
-                        <b>Level 3:</b> {sub.level3.join(" · ")}
-                      </p>
+      <div className="grid grid-cols-1 gap-x-6 xl:grid-cols-12">
+        <div className="min-w-0 space-y-4 p-4 sm:p-[18px] xl:col-span-8">
+        <section>
+          <h2 className="mb-1 text-[13px] font-bold uppercase tracking-wide text-slate-600">Level-2 risks and risk appetite</h2>
+          <p className="mb-2.5 text-[11.5px] text-slate-500">
+            Each metric is shown once, under the Level-2 risk it belongs to. Red and amber metric names open their path to green.
+          </p>
+          <div className="space-y-3">
+            {groups.map((group, idx) => {
+              const srag = group.colour ? RAG_STYLES[group.colour] : null;
+              const showControls = expandedSub === idx;
+              const effective = group.controls.filter((c) => c.result === "effective").length;
+              return (
+                <div key={group.label} className={`rounded-lg border ${srag ? srag.border : "border-slate-200"}`}>
+                  <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-t-lg px-3 py-2 ${srag ? srag.bg : "bg-slate-50"}`}>
+                    {srag ? <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${srag.dot}`} /> : null}
+                    <span className="text-[13.5px] font-bold text-slate-900">{group.label}</span>
+                    {group.level3.length > 0 ? (
+                      <span className="text-[11px] text-slate-500">Level 3: {group.level3.join(" · ")}</span>
                     ) : null}
-                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Metrics</div>
-                        {sub.rams.length === 0 ? (
-                          <p className="text-[11.5px] text-slate-500">None mapped.</p>
-                        ) : (
-                          <ul className="mt-0.5 space-y-0.5 text-[11.5px]">
-                            {sub.rams.map((r) => (
-                              <li key={r.id} className="flex justify-between gap-2">
-                                <span className="text-slate-700">{r.name}</span>
-                                <span className={`shrink-0 font-semibold ${RAG_STYLES[r.status].text}`}>{r.position}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                      <div>
-                        <div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">Controls</div>
-                        {sub.controls.length === 0 ? (
-                          <p className="text-[11.5px] text-slate-500">None mapped.</p>
-                        ) : (
-                          <ul className="mt-0.5 space-y-0.5 text-[11.5px]">
-                            {sub.controls.map((c) => (
-                              <li key={c.id} className="flex justify-between gap-2">
-                                <span className="text-slate-700">
-                                  <span className="font-mono text-[10.5px] text-slate-500">{c.id}</span> {c.name}
-                                  {c.tier === "secondary" ? <span className="text-slate-400"> (secondary)</span> : null}
-                                </span>
-                                <span
-                                  className={`shrink-0 font-semibold ${
-                                    c.result === "not_effective" ? "text-red-700" : c.result === "partially_effective" ? "text-amber-700" : "text-emerald-700"
-                                  }`}
-                                >
-                                  {c.result ? RESULT_TEXT[c.result] : "not tested"}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    </div>
+                    <span className="ml-auto flex items-center gap-2">
+                      {group.controls.length > 0 ? (
+                        <span className="text-[11px] text-slate-600">
+                          {effective} of {group.controls.length} controls effective
+                        </span>
+                      ) : null}
+                      {group.colour ? <RagBadge status={group.colour.toUpperCase() as RagStatus} /> : null}
+                    </span>
                   </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
-
-      <div className="space-y-4 p-[18px]">
-        <DrillSection title="Risk appetite">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-[12.5px]">
-              <thead>
-                <tr className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <th scope="col" className="py-1 pr-3">RAM</th>
-                  <th scope="col" className="pr-3 text-right">Value</th>
-                  <th scope="col" className="pr-3 text-right">Limit</th>
-                  <th scope="col" className="pr-3 text-right">Tolerance</th>
-                  <th scope="col" className="pr-3">Status</th>
-                  <th scope="col">Trend</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {drill.rams.map((ram) => {
-                  const chip = RAG_STYLES[ram.status];
-                  const trend = TREND_ARROW[ram.trend];
-                  return (
-                    <tr key={ram.id}>
-                      <td className="py-1.5 pr-3 font-medium text-slate-900">
-                        {ram.status === "green" ? (
-                          ram.name
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPathTarget({ targetType: "ram", targetId: ram.id, label: ram.name, owner: ram.owner })
-                            }
-                            className="text-left text-indigo-700 underline decoration-indigo-300 underline-offset-2"
-                          >
-                            {ram.name}
-                          </button>
-                        )}
-                      </td>
-                      <td className="pr-3 text-right font-semibold text-slate-900">{ram.valueText}</td>
-                      <td className="pr-3 text-right text-slate-600">{ram.limitText}</td>
-                      <td className="pr-3 text-right text-slate-600">{ram.toleranceText}</td>
-                      <td className="pr-3">
-                        <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${chip.badge} ${chip.badgeText}`}>
-                          {ram.status}
-                        </span>
-                      </td>
-                      <td>
-                        <span title={trend.label} aria-label={trend.label} className={`font-bold ${trend.className}`}>
-                          {trend.arrow}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  {group.rams.length === 0 ? (
+                    <p className="px-3 py-2 text-[12px] text-slate-500">No metrics mapped.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[520px] table-fixed text-left text-[12.5px]">
+                        <colgroup>
+                          <col />
+                          <col className="w-[15%]" />
+                          <col className="w-[11%]" />
+                          <col className="w-[13%]" />
+                          <col className="w-[12%]" />
+                          <col className="w-[8%]" />
+                        </colgroup>
+                        <thead>
+                          <tr className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">
+                            <th scope="col" className="px-3 py-1.5">Metric</th>
+                            <th scope="col" className="pr-3 text-right">Value</th>
+                            <th scope="col" className="pr-3 text-right">Limit</th>
+                            <th scope="col" className="pr-3 text-right">Tolerance</th>
+                            <th scope="col" className="pr-3">Status</th>
+                            <th scope="col" className="pr-3">Trend</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 border-t border-slate-100">
+                          {group.rams.map((ram) => {
+                            const chip = RAG_STYLES[ram.status];
+                            const trend = TREND_ARROW[ram.trend];
+                            return (
+                              <tr key={ram.id}>
+                                <td className="px-3 py-1.5 font-medium text-slate-900">
+                                  {ram.status === "green" ? (
+                                    ram.name
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPathTarget({ targetType: "ram", targetId: ram.id, label: ram.name, owner: ram.owner })
+                                      }
+                                      className="text-left text-indigo-700 underline decoration-indigo-300 underline-offset-2"
+                                    >
+                                      {ram.name}
+                                    </button>
+                                  )}
+                                </td>
+                                <td className="pr-3 text-right font-semibold text-slate-900">{ram.valueText}</td>
+                                <td className="pr-3 text-right text-slate-600">{ram.limitText}</td>
+                                <td className="pr-3 text-right text-slate-600">{ram.toleranceText}</td>
+                                <td className="pr-3">
+                                  <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${chip.badge} ${chip.badgeText}`}>
+                                    {ram.status}
+                                  </span>
+                                </td>
+                                <td className="pr-3">
+                                  <span title={trend.label} aria-label={trend.label} className={`font-bold ${trend.className}`}>
+                                    {trend.arrow}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {group.controls.length > 0 ? (
+                    <div className="border-t border-slate-100 px-3 py-1.5">
+                      <button
+                        type="button"
+                        aria-expanded={showControls}
+                        onClick={() => setExpandedSub(showControls ? null : idx)}
+                        className="text-[11.5px] font-semibold text-slate-600 hover:text-slate-900"
+                      >
+                        {showControls ? "▴ Hide" : "▾ Show"} {group.controls.length} controls
+                      </button>
+                      {showControls ? (
+                        <ul className="mt-1 space-y-0.5 pb-1 text-[11.5px]">
+                          {group.controls.map((c) => (
+                            <li key={c.id} className="flex justify-between gap-2">
+                              <span className="text-slate-700">
+                                <span className="font-mono text-[10.5px] text-slate-500">{c.id}</span> {c.name}
+                                {c.tier === "secondary" ? <span className="text-slate-400"> (secondary)</span> : null}
+                              </span>
+                              <span
+                                className={`shrink-0 font-semibold ${
+                                  c.result === "not_effective" ? "text-red-700" : c.result === "partially_effective" ? "text-amber-700" : c.result ? "text-emerald-700" : "text-slate-500"
+                                }`}
+                              >
+                                {c.result ? RESULT_TEXT[c.result] : "not tested"}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
-        </DrillSection>
+        </section>
 
         <DrillSection title="Control effectiveness">
           <p className="text-[13px] font-semibold text-slate-800">
@@ -417,7 +416,14 @@ export function DomainDrillPanel({ domain, onClose }: Props) {
           ) : null}
         </DrillSection>
 
-        <DrillSection title="Trend">
+        {domain.remediation ? (
+          <DrillSection title="Remediation">
+            <RemediationTimeline domainName={tile.label} plan={domain.remediation} embedded />
+          </DrillSection>
+        ) : null}
+        </div>
+        <aside className="min-w-0 space-y-4 border-t border-slate-200 p-4 sm:p-[18px] xl:col-span-4 xl:border-l xl:border-t-0">
+        <DrillSection title="Trend" first>
           <ol className="flex flex-wrap items-center gap-1.5">
             {drill.history.map((point, i) => (
               <li key={point.period} className="flex items-center gap-1.5">
@@ -439,7 +445,7 @@ export function DomainDrillPanel({ domain, onClose }: Props) {
 
         <DrillSection title="Incidents">
           {drill.incidents.length === 0 ? (
-            <p className="text-xs text-slate-600">No open or new Sev-1 or Sev-2 incidents.</p>
+            <p className="text-xs text-slate-600">No open or new {sevOneName} or {sevTwoName} incidents.</p>
           ) : (
             <ul className="space-y-2">
               {drill.incidents.map((incident) => (
@@ -489,21 +495,8 @@ export function DomainDrillPanel({ domain, onClose }: Props) {
               ))}
             </ul>
           )}
-          {domain.remediation ? (
-            <>
-              <div className="mt-2">
-                <ExpandButton open={showRemediation} onClick={() => setShowRemediation((v) => !v)}>
-                  Remediation detail
-                </ExpandButton>
-              </div>
-              {showRemediation ? (
-                <div className="mt-3">
-                  <RemediationTimeline domainName={tile.label} plan={domain.remediation} />
-                </div>
-              ) : null}
-            </>
-          ) : null}
         </DrillSection>
+        </aside>
       </div>
 
       {pathTarget ? <PathToGreenDrawer target={pathTarget} onClose={() => setPathTarget(null)} /> : null}

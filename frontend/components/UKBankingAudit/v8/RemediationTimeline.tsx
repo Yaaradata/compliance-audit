@@ -59,17 +59,21 @@ function TimelineStep({ step, isLast }: { step: RemediationStep; isLast: boolean
 type Props = {
   domainName: string;
   plan: RemediationPlan;
+  /** Hide the breadcrumb and outer card when the timeline sits inside a category page section. */
+  embedded?: boolean;
 };
 
 /** Remediation programme timeline (v4 mockup). */
-export function RemediationTimeline({ domainName, plan }: Props) {
+export function RemediationTimeline({ domainName, plan, embedded = false }: Props) {
   return (
-    <div className="uk-v4-slide-down-mid mb-4 rounded-[10px] border border-slate-200 bg-stone-50 p-4">
-      <div className="text-[11.5px] text-slate-400">
-        Enterprise Risk Profile › {domainName} ›{" "}
-        <span className="font-semibold text-slate-600">Remediation</span>
-      </div>
-      <h4 className="mt-2 text-[15px] font-bold text-slate-900">{plan.title}</h4>
+    <div className={embedded ? "" : "uk-v4-slide-down-mid mb-4 rounded-[10px] border border-slate-200 bg-stone-50 p-4"}>
+      {embedded ? null : (
+        <div className="text-[11.5px] text-slate-400">
+          Enterprise Risk Profile › {domainName} ›{" "}
+          <span className="font-semibold text-slate-600">Remediation</span>
+        </div>
+      )}
+      <h4 className={`${embedded ? "" : "mt-2 "}text-[15px] font-bold text-slate-900`}>{plan.title}</h4>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <span className="text-xs text-slate-500">Forecast: {plan.forecast}</span>
         <div className="max-w-[200px] flex-1">

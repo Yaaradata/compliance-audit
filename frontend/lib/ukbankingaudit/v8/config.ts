@@ -38,6 +38,9 @@ function slug(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+/** Approved incident severity names. Firm configuration can rename them for the session. */
+export const DEFAULT_SEVERITY_LABELS: Record<string, 1 | 2 | 3> = { "Sev-1": 1, "Sev-2": 2, "Sev-3": 3 };
+
 export const V8_CONFIG: V8Config = {
   riskTaxonomy: RISK_DOMAINS_V4.map((domain) => ({
     id: domain.id,
@@ -61,10 +64,10 @@ export const V8_CONFIG: V8Config = {
     amberThreshold: 95,
     redThreshold: 85,
     description:
-      "Red if any metric is red, critical-control effectiveness is below 85% or a Sev-1 incident is open. " +
-      "Amber if any metric is amber, effectiveness is below 95% or a Sev-2 incident is open. Otherwise green.",
+      "Red if any metric is red, critical-control effectiveness is below 85% or a level-1 incident is open. " +
+      "Amber if any metric is amber, effectiveness is below 95% or a level-2 incident is open. Otherwise green.",
   },
-  severityLabels: { Sev1: 1, Sev2: 2, Sev3: 3 },
+  severityLabels: DEFAULT_SEVERITY_LABELS,
   reportingCadence: "monthly",
   committees: ["Board Risk Committee", "Executive Risk Committee"],
   periods: ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"],
@@ -73,12 +76,18 @@ export const V8_CONFIG: V8Config = {
   rcsaCycle: { lastRefresh: "2026-06-30", nextRefresh: "2026-12-31" },
 };
 
+/** The firm's own name for an incident severity level (e.g. "Sev-1", "P1"). */
+export function severityLabel(level: 1 | 2 | 3, config: Pick<V8Config, "severityLabels"> = V8_CONFIG): string {
+  const hit = Object.entries(config.severityLabels).find(([, l]) => l === level);
+  return hit ? hit[0] : `Sev-${level}`;
+}
+
 /** The category rule in words, from the thresholds in force, so it follows any change. */
 export function categoryRuleText(config: V8Config = V8_CONFIG): string {
   const { amberThreshold, redThreshold } = config.categoryRatingRule;
   return (
-    `Red if any metric is beyond tolerance, critical controls are below ${redThreshold}% effective or a Sev-1 incident is open. ` +
-    `Amber if any metric is above limit, critical controls are below ${amberThreshold}% effective or a Sev-2 incident is open. Otherwise green.`
+    `Red if any metric is beyond tolerance, critical controls are below ${redThreshold}% effective or a ${severityLabel(1, config)} incident is open. ` +
+    `Amber if any metric is above limit, critical controls are below ${amberThreshold}% effective or a ${severityLabel(2, config)} incident is open. Otherwise green.`
   );
 }
 
