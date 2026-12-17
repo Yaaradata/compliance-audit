@@ -25,6 +25,9 @@ import { useRiskState, useSeverityNames } from "./useRiskStore";
 
 type Props = {
   domain: RiskDomainV4;
+  /** Shows a Back button at the top right of the header. */
+  onBack?: () => void;
+  backLabel?: string;
 };
 
 const RESULT_LABEL: Record<ControlResult, string> = {
@@ -117,7 +120,7 @@ function ExpandButton({ open, onClick, children }: { open: boolean; onClick: () 
 }
 
 /** One category page: Level-2 risks with their metrics on the left; trend, incidents and path to green on the right. */
-export function DomainDrillPanel({ domain }: Props) {
+export function DomainDrillPanel({ domain, onBack, backLabel = "Board View" }: Props) {
   const { data } = useRiskState();
   const [sevOneName, sevTwoName] = useSeverityNames();
   const [expandedSub, setExpandedSub] = useState<number | null>(null);
@@ -167,6 +170,16 @@ export function DomainDrillPanel({ domain }: Props) {
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">{tile.label}</h1>
           <RagBadge status={tile.colour.toUpperCase() as RagStatus} />
           <RatingTrendChip trend={tile.trend} size="lg" />
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              title="Esc or the browser Back button also return"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
+            >
+              <span aria-hidden="true">←</span> Back to {backLabel}
+            </button>
+          ) : null}
         </div>
         <p className="text-[12.5px] text-slate-600">
           RCSA chain: inherent risk <b>{inherent ?? "not set"}</b> → critical controls <b>{drill.effectivePct}% effective</b> →

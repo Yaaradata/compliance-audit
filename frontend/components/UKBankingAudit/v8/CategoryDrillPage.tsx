@@ -104,35 +104,12 @@ export function CategoryDrillPage({
   }, [onBack]);
 
   return (
-    <div ref={topRef} className="uk-v4-slide-down scroll-mt-4 space-y-4">
-      <nav
-        aria-label="Breadcrumb"
-        className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur"
-      >
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
-        >
-          <span aria-hidden="true">←</span> Back to {backLabel}
-        </button>
-        <ol className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12.5px]">
-          <li>
-            <button type="button" onClick={onBack} className="text-slate-500 hover:text-slate-800 hover:underline">
-              {backLabel}
-            </button>
-          </li>
-          <li aria-hidden="true" className="text-slate-300">›</li>
-          <li className="font-semibold text-slate-900" aria-current="page">
-            {tile?.label ?? categoryId}
-          </li>
-        </ol>
-        <span className="ml-auto hidden text-[11px] text-slate-400 sm:inline">Esc or the browser Back button also return</span>
-      </nav>
-
+    <div ref={topRef} className="uk-v4-slide-down scroll-mt-4">
       {domain && tile ? (
         <DomainDrillPanel
           domain={{ ...domain, name: tile.label, status: tile.colour.toUpperCase() as RagStatus }}
+          onBack={onBack}
+          backLabel={backLabel}
         />
       ) : (
         <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">This category is not in the profile.</p>
