@@ -89,6 +89,12 @@ function Header({ onOpen, onPersona }: { onOpen: (k: DrawerKey, el?: HTMLElement
             <span className="-mt-0.5 block text-[10px] text-slate-500">UK Board · Risk &amp; Growth</span>
           </span>
         </Link>
+        <span
+          className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900"
+          title="A second sample bank with its own risks, ratings, dates and SMF holders. It is not the firm shown in UK Banking Audit v8."
+        >
+          Sample firm B · separate from UK Banking Audit v8
+        </span>
         <div role="radiogroup" aria-label="Persona" className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5">
           {(Object.keys(PERSONA_VIEWS) as PersonaId[]).map((id) => (
             <button

@@ -18,7 +18,7 @@ type CategorySeed = { categoryId: string; owner: string; smf?: SmfRef; rams: See
 const CATEGORIES: CategorySeed[] = [
   {
     categoryId: "credit",
-    owner: "Head of Credit Risk",
+    owner: "Head of Lending",
     smf: "SMF4",
     rams: [
       { id: "RAM-CR-01", name: "Portfolio delinquency", unit: "%", limit: 2.5, tolerance: 3.5, values: [2.1, 2.2, 2.3, 2.4, 2.6, 2.3] },
@@ -30,7 +30,7 @@ const CATEGORIES: CategorySeed[] = [
   },
   {
     categoryId: "market",
-    owner: "Head of Market Risk",
+    owner: "Head of Treasury Markets",
     rams: [
       { id: "RAM-MK-01", name: "VaR utilisation", unit: "%", limit: 85, tolerance: 100, values: [68, 70, 71, 74, 73, 72] },
       { id: "RAM-MK-02", name: "Hedge effectiveness", unit: "%", limit: 90, tolerance: 80, lowerIsWorse: true, values: [97, 96, 96, 95, 96, 96] },
@@ -53,7 +53,7 @@ const CATEGORIES: CategorySeed[] = [
   },
   {
     categoryId: "conduct",
-    owner: "Head of Conduct Risk",
+    owner: "Head of Retail Products",
     smf: "SMF16",
     rams: [
       { id: "RAM-CD-01", name: "FOS overturn rate", unit: "%", limit: 15, tolerance: 20, values: [13, 12, 12, 13, 12, 12] },
@@ -65,7 +65,7 @@ const CATEGORIES: CategorySeed[] = [
   },
   {
     categoryId: "climate",
-    owner: "Head of Climate Risk",
+    owner: "Head of Sustainable Finance",
     rams: [
       { id: "RAM-CL-01", name: "High-transition-risk sector lending", unit: "%", limit: 8, tolerance: 10, values: [7.1, 7.0, 7.0, 6.9, 6.8, 6.8] },
       { id: "RAM-CL-02", name: "Mortgage collateral in high flood-risk areas", unit: "%", limit: 5, tolerance: 8, values: [3.2, 3.2, 3.1, 3.1, 3.1, 3.1] },
@@ -76,7 +76,7 @@ const CATEGORIES: CategorySeed[] = [
   },
   {
     categoryId: "fincrime",
-    owner: "Head of Financial Crime Compliance",
+    owner: "Head of Financial Crime Operations",
     smf: "SMF17",
     rams: [
       { id: "RAM-FC-01", name: "Sanctions breaches", unit: "breaches", limit: 0, tolerance: 0, zeroTolerance: true, values: [0, 0, 0, 0, 0, 0] },
@@ -116,7 +116,7 @@ const CATEGORIES: CategorySeed[] = [
   },
   {
     categoryId: "regulatory",
-    owner: "Head of Regulatory Affairs",
+    owner: "Head of Regulatory Change Delivery",
     smf: "SMF16",
     rams: [
       { id: "RAM-RG-01", name: "Open regulatory findings", unit: "findings", limit: 0, tolerance: 2, values: [0, 0, 0, 0, 0, 0] },

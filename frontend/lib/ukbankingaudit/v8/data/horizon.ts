@@ -109,7 +109,7 @@ const EMERGING_RISKS: HorizonItem[] = [
     summary: "The Bank of England warned that fake adverts impersonating central banks are on the rise, including AI deepfakes of its Governor.",
     relevance: "not_assessed",
     categoryId: "fincrime",
-    owner: "Head of Financial Crime Compliance",
+    owner: "Head of Financial Crime Operations",
   },
 ];
 
@@ -125,7 +125,7 @@ const COMPETITION: HorizonItem[] = [
     summary: "Average two-year fix rose to 5.96% from 5.73% a month earlier; five-year to 5.99% from 5.78%. Affects affordability, retention and new lending pricing.",
     relevance: "not_assessed",
     categoryId: "credit",
-    owner: "Head of Credit Risk",
+    owner: "Head of Lending",
   },
   {
     id: "HZ-CMP-002",
@@ -161,9 +161,20 @@ const COMPETITION: HorizonItem[] = [
     summary: "From 28 Oct 2026 each firm's own 15% cap goes; the market-wide 15% limit stays. Larger lenders can compete harder for high loan-to-income borrowers.",
     relevance: "not_assessed",
     categoryId: "credit",
-    owner: "Head of Credit Risk",
+    owner: "Head of Lending",
   },
 ];
+
+/**
+ * Items must be assessed within 14 days of publication. Anything older has been
+ * assessed, so RAM-RG-04 (regulatory change assessments overdue) is 0; newer items
+ * are still inside the assessment window.
+ */
+export const ASSESSMENT_WINDOW_DAYS = 14;
+export const ASSESSMENT_WINDOW_START = "2026-10-22";
+
+/** Assessed as not relevant: the bank offers no cryptoasset services. */
+const NOT_RELEVANT = new Set(["HSC-FCA-AML-CONSULT-2026"]);
 
 export const HORIZON_ITEMS: HorizonItem[] = [
   ...REGULATORY_CHANGE,
@@ -171,4 +182,7 @@ export const HORIZON_ITEMS: HorizonItem[] = [
   ...INDUSTRY_EVENTS,
   ...COMPETITION,
   ...EMERGING_RISKS,
-];
+].map((item) => ({
+  ...item,
+  relevance: item.date >= ASSESSMENT_WINDOW_START ? "not_assessed" : NOT_RELEVANT.has(item.id) ? "no" : "yes",
+}));

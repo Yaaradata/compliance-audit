@@ -317,7 +317,7 @@ export function SMCRReasonableStepsWorkspaceV8({ variant = 'v2', selectedSMFId, 
 
           <button onClick={() => { setSelectedPackId("AP-S165-FCC-001"); setActiveScreen("monitoringReportBuilder"); }}
             className="w-full p-3 text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 rounded-md">
-            Generate s.166 Reasonable Steps Pack →
+            Generate reasonable steps evidence pack →
           </button>
         </div>
       </div>

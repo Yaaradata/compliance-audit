@@ -105,8 +105,8 @@ function riskAccept(seed: RiskAcceptSeed): PathToGreen {
 }
 
 const FINCRIME_OWNER = "SMF17 · Priya Patel";
-const CYBER_OWNER = "SMF24 · Raj S.";
-const CONDUCT_OWNER = "SMF16 · James Y.";
+const CYBER_OWNER = "SMF24 · Raj Sharma";
+const CONDUCT_OWNER = "SMF16 · James Yates";
 const UNOWNED = "UNOWNED — no accountable individual mapped";
 
 const PATH_TO_GREEN: Record<string, PathToGreen> = {

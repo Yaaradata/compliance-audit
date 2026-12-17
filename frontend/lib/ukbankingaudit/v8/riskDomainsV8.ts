@@ -319,14 +319,14 @@ export function acceptanceElapsedDays(acceptance: RiskAcceptance, asOf: string):
 
 /**
  * Domain → accountable owner. Holder names follow the SMF holder records
- * (smfHolders): SMF4 Mark X., SMF16 James Y., SMF17 Priya Patel, SMF24 Raj S.
+ * (smfHolders): SMF4 Mark Harrow, SMF16 James Yates, SMF17 Priya Patel, SMF24 Raj Sharma
  * Six of nine map to a UK SMF; three are left
  * UNOWNED on purpose — the Nationwide Final Notice records "no clear owner"
  * as a root cause, so an orphan is the point, not a data gap.
  */
 export const DOMAIN_ACCOUNTABILITY: Record<string, Accountability> = {
   credit: {
-    regime: "UK", smf: "SMF4", holder: "Mark X.",
+    regime: "UK", smf: "SMF4", holder: "Mark Harrow",
     prescribedResponsibility: "Overall management of the firm's risk controls (CRO).",
   },
   liquidity: {
@@ -334,7 +334,7 @@ export const DOMAIN_ACCOUNTABILITY: Record<string, Accountability> = {
     prescribedResponsibility: "Production and integrity of the firm's financial information (CFO).",
   },
   conduct: {
-    regime: "UK", smf: "SMF16", holder: "James Y.",
+    regime: "UK", smf: "SMF16", holder: "James Yates",
     prescribedResponsibility: "Compliance with the firm's obligations under the regulatory system.",
   },
   fincrime: {
@@ -342,11 +342,11 @@ export const DOMAIN_ACCOUNTABILITY: Record<string, Accountability> = {
     prescribedResponsibility: "AML/CTF systems and controls (MLR 2017 reg 21 MLRO).",
   },
   cyber: {
-    regime: "UK", smf: "SMF24", holder: "Raj S.",
+    regime: "UK", smf: "SMF24", holder: "Raj Sharma",
     prescribedResponsibility: "Internal operations and technology of the firm.",
   },
   regulatory: {
-    regime: "UK", smf: "SMF16", holder: "James Y.",
+    regime: "UK", smf: "SMF16", holder: "James Yates",
     prescribedResponsibility: "Oversight of regulatory change and horizon scanning.",
   },
   market: { regime: "UK", unowned: true },

@@ -19,7 +19,7 @@ type CategoryRows = {
 const CATEGORIES: CategoryRows[] = [
   {
     categoryId: "fincrime",
-    owner: "Head of Financial Crime Compliance",
+    owner: "Head of Financial Crime Operations",
     smf: "SMF17",
     critical: [
       ["AML-C001", "AML Scenario Coverage Review", "quarterly"],
@@ -71,7 +71,7 @@ const CATEGORIES: CategoryRows[] = [
   },
   {
     categoryId: "credit",
-    owner: "Head of Credit Risk",
+    owner: "Head of Lending",
     smf: "SMF4",
     critical: [
       ["CR-C001", "Credit Approval Authority Limits"],
@@ -85,7 +85,7 @@ const CATEGORIES: CategoryRows[] = [
   },
   {
     categoryId: "market",
-    owner: "Head of Market Risk",
+    owner: "Head of Treasury Markets",
     critical: [
       ["MK-C001", "Daily VaR Limit Monitoring"],
       ["MK-C002", "Independent Price Verification"],
@@ -110,7 +110,7 @@ const CATEGORIES: CategoryRows[] = [
   },
   {
     categoryId: "conduct",
-    owner: "Head of Conduct Risk",
+    owner: "Head of Retail Products",
     smf: "SMF16",
     critical: [
       ["CD-C001", "Consumer Duty Outcomes Monitoring"],
@@ -124,7 +124,7 @@ const CATEGORIES: CategoryRows[] = [
   },
   {
     categoryId: "climate",
-    owner: "Head of Climate Risk",
+    owner: "Head of Sustainable Finance",
     critical: [
       ["CL-C001", "Transition Risk Sector Classification", "quarterly"],
       ["CL-C002", "Flood-Risk Collateral Overlay", "quarterly"],
@@ -148,7 +148,7 @@ const CATEGORIES: CategoryRows[] = [
   },
   {
     categoryId: "regulatory",
-    owner: "Head of Regulatory Affairs",
+    owner: "Head of Regulatory Change Delivery",
     smf: "SMF16",
     critical: [
       ["RG-C001", "Regulatory Change Applicability Assessment"],

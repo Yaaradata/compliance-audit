@@ -124,14 +124,14 @@ export type Person = { name: string; role: string; line: OwnerLine };
 /** People behind each owner role. Roles stay in the records; names change with the firm. */
 const PEOPLE: Record<string, { name: string; line: OwnerLine }> = {
   "Head of Information Security": { name: "Tom Hale", line: "1st line" },
-  "Head of Financial Crime Compliance": { name: "Grace Okafor", line: "1st line" },
-  "Head of Credit Risk": { name: "Anil Mehta", line: "1st line" },
-  "Head of Market Risk": { name: "Helen Ward", line: "1st line" },
+  "Head of Financial Crime Operations": { name: "Grace Okafor", line: "1st line" },
+  "Head of Lending": { name: "Anil Mehta", line: "1st line" },
+  "Head of Treasury Markets": { name: "Helen Ward", line: "1st line" },
   "Group Treasurer": { name: "Paul Brennan", line: "1st line" },
-  "Head of Conduct Risk": { name: "Laura Finch", line: "1st line" },
-  "Head of Climate Risk": { name: "Owen Price", line: "1st line" },
+  "Head of Retail Products": { name: "Laura Finch", line: "1st line" },
+  "Head of Sustainable Finance": { name: "Owen Price", line: "1st line" },
   "Head of Operational Resilience": { name: "Ruth Adams", line: "1st line" },
-  "Head of Regulatory Affairs": { name: "Imran Qureshi", line: "1st line" },
+  "Head of Regulatory Change Delivery": { name: "Imran Qureshi", line: "1st line" },
   "Head of Operational Risk": { name: "Sarah Lin", line: "2nd line" },
   "Head of Financial Crime Oversight": { name: "Daniel Reeve", line: "2nd line" },
 };

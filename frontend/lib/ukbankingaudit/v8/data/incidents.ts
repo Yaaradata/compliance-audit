@@ -23,7 +23,7 @@ export const INCIDENTS: Incident[] = [
     categoryId: "fincrime",
     impact: "412 L2 alerts past SLA. SAR filing deadlines still met.",
     actionTaken: "Overtime and 6 contract investigators added; oldest alerts cleared first.",
-    owner: "Head of Financial Crime Compliance",
+    owner: "Head of Financial Crime Operations",
     status: "open",
   },
   {
@@ -59,7 +59,7 @@ export const INCIDENTS: Incident[] = [
     categoryId: "credit",
     impact: "1,140 duplicate letters. Corrected and customers notified.",
     actionTaken: "Letter batch job fixed; affected customers written to.",
-    owner: "Head of Credit Risk",
+    owner: "Head of Lending",
     status: "closed",
   },
   {
@@ -71,7 +71,7 @@ export const INCIDENTS: Incident[] = [
     categoryId: "market",
     impact: "End-of-day revaluation ran 90 minutes late.",
     actionTaken: "Back-up price feed switched on; vendor service credit claimed.",
-    owner: "Head of Market Risk",
+    owner: "Head of Treasury Markets",
     status: "closed",
   },
   {
@@ -95,7 +95,7 @@ export const INCIDENTS: Incident[] = [
     categoryId: "conduct",
     impact: "Rate wrong for 5 hours. 86 customers contacted and put right.",
     actionTaken: "Rate corrected and customers put right; web change approval tightened.",
-    owner: "Head of Conduct Risk",
+    owner: "Head of Retail Products",
     status: "closed",
   },
   {
@@ -107,7 +107,7 @@ export const INCIDENTS: Incident[] = [
     categoryId: "regulatory",
     impact: "Query resolved with no resubmission required.",
     actionTaken: "Data query closed; sign-off step added before submission.",
-    owner: "Head of Regulatory Affairs",
+    owner: "Head of Regulatory Change Delivery",
     status: "closed",
   },
   {
@@ -119,7 +119,7 @@ export const INCIDENTS: Incident[] = [
     categoryId: "climate",
     impact: "Batch reprocessed the next day. No change to reported exposure.",
     actionTaken: "Batch reprocessed; failed-batch alert added.",
-    owner: "Head of Climate Risk",
+    owner: "Head of Sustainable Finance",
     status: "closed",
   },
 ];

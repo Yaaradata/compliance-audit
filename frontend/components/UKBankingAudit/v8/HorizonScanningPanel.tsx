@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatDate } from "@/lib/ukbankingaudit/v8/boardView";
 import { categoryLabel } from "@/lib/ukbankingaudit/v8/config";
-import { HORIZON_ITEMS } from "@/lib/ukbankingaudit/v8/data/horizon";
+import { ASSESSMENT_WINDOW_DAYS, HORIZON_ITEMS } from "@/lib/ukbankingaudit/v8/data/horizon";
 import type { DispositionKind } from "@/lib/ukbankingaudit/v8/dispositions";
 import { horizonItemToSignal } from "@/lib/ukbankingaudit/v8/horizonSignals";
 import { ownerLabel } from "@/lib/ukbankingaudit/v8/firmSetup";
@@ -66,8 +66,8 @@ export function HorizonScanningPanel({ expandedId, onClearDomain }: Props) {
     <div className="flex h-full min-h-0 flex-col rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm sm:p-4">
       <div className="mb-2 flex shrink-0 items-baseline justify-between gap-2">
         <h2 className="text-base font-bold text-slate-900">Horizon Scanning</h2>
-        <span className="text-[11px] text-slate-500">
-          {assessed} of {inScope.length} assessed
+        <span className="text-[11px] text-slate-500" title={`Items are assessed within ${ASSESSMENT_WINDOW_DAYS} days of publication`}>
+          {assessed} of {inScope.length} assessed · {inScope.length - assessed} within the {ASSESSMENT_WINDOW_DAYS}-day window
         </span>
       </div>
 
